@@ -58,7 +58,7 @@ Run the scripts from the `Database` folder in this order (SSMS or `sqlcmd`):
 ### Existing database (created with the old scripts)
 Back it up, then run `05_MigrareBazaExistenta.sql`, followed by `02_TipuriTabel.sql` and `03_ProceduriStocate.sql`. The migration moves the old delivery addresses into the `AdresaLivrare` table, drops the redundant columns and reserves stock for orders that are still in progress.
 
-### Test accounts (from `04_DateDeTest.sql`)
+### Test accounts
 
 | Role | Email | Password |
 |---|---|---|
