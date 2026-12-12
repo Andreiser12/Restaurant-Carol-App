@@ -46,6 +46,8 @@ bld/
 [Oo]ut/
 [Ll]og/
 [Ll]ogs/
+# DTO-urile pentru jurnalul de activitate sunt cod, nu fisiere de log
+!RestaurantCarol.Shared/DTOs/Logs/
 
 # Build results on 'Bin' directories
 **/[Bb]in/*
