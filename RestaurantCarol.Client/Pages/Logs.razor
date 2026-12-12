@@ -1,0 +1,100 @@
+@page "/logs"
+@attribute [Authorize(Roles = "Manager")]
+@inject ILogsHttpClient LogsClient
+
+<PageTitle>Jurnal activitate - Restaurant Carol</PageTitle>
+
+<div class="restaurant-background-page">
+    <PageHeader Title="Jurnal activitate" Subtitle="Actiunile utilizatorilor, inregistrate de server">
+        <a href="manager">Panou manager</a>
+    </PageHeader>
+
+    <section class="carol-panel">
+        <div class="carol-toolbar log-toolbar">
+            <div class="carol-form-group">
+                <label class="carol-form-label" for="log-day">Ziua</label>
+                <select id="log-day" class="carol-input" value="@selectedDay.ToString("yyyy-MM-dd")" @onchange="OnDayChanged">
+                    @foreach (var day in days)
+                    {
+                        <option value="@day.ToString("yyyy-MM-dd")">@day.ToString("dd.MM.yyyy")</option>
+                    }
+                </select>
+            </div>
+            <div class="carol-form-group">
+                <label class="carol-form-label" for="log-search">Cauta</label>
+                <input id="log-search" class="carol-input" @bind="search" @bind:event="oninput"
+                       @onkeyup="OnSearchKeyUp" placeholder="ex: email, /api/orders, 500" />
+            </div>
+            <button type="button" class="btn-table" @onclick="LoadAsync">Cauta / reimprospateaza</button>
+        </div>
+
+        @if (error is not null)
+        {
+            <div class="carol-alert-danger wide" role="alert">@error</div>
+        }
+        else if (log is null)
+        {
+            <p class="carol-empty" role="status">Se incarca jurnalul...</p>
+        }
+        else if (log.Lines.Count == 0)
+        {
+            <p class="carol-empty">Nu exista inregistrari pentru @log.Day.ToString("dd.MM.yyyy")@(string.IsNullOrWhiteSpace(search) ? "" : " si filtrul ales").</p>
+        }
+        else
+        {
+            <p class="carol-hint">
+                @log.Lines.Count din @log.TotalMatching inregistrari (cele mai noi primele).
+                Fisierul de pe server: <code>logs/activitate-@(log.Day.ToString("yyyyMMdd")).log</code>
+            </p>
+            <pre class="log-view" tabindex="0" aria-label="Inregistrarile din jurnal">@foreach (var line in log.Lines)
+{<span class="@LineClass(line)">@line</span>@("\n")}</pre>
+        }
+    </section>
+</div>
+
+@code {
+    private List<DateOnly> days = new();
+    private DateOnly selectedDay = DateOnly.FromDateTime(DateTime.Now);
+    private string? search;
+    private ActivityLogDto? log;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await LogsClient.GetDaysAsync();
+        if (result.Success && result.Data is { Count: > 0 })
+        {
+            days = result.Data;
+            if (!days.Contains(selectedDay)) selectedDay = days[0];
+        }
+        if (!days.Contains(selectedDay)) days.Insert(0, selectedDay);
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        var result = await LogsClient.GetAsync(selectedDay, search);
+        if (result.Success) log = result.Data;
+        else error = result.Error;
+    }
+
+    private async Task OnDayChanged(ChangeEventArgs e)
+    {
+        if (DateOnly.TryParse(e.Value?.ToString(), out var day))
+        {
+            selectedDay = day;
+            log = null;
+            await LoadAsync();
+        }
+    }
+
+    private async Task OnSearchKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await LoadAsync();
+    }
+
+    private static string LineClass(string line) =>
+        line.Contains("[ERR]") ? "log-error" : line.Contains("[WRN]") ? "log-warning" : "";
+}

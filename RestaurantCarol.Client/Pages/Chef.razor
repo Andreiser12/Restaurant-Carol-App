@@ -8,10 +8,10 @@
 
 <div class="restaurant-background-page">
     <PageHeader Title="Bucatarie" Subtitle="Comenzile care trebuie pregatite">
-        <a href="/dishes">Gestionare meniu</a>
+        <a href="dishes">Gestionare meniu</a>
         @if (isManager)
         {
-            <a href="/manager">Panou manager</a>
+            <a href="manager">Panou manager</a>
         }
     </PageHeader>
 
@@ -25,7 +25,7 @@
         {
             <div class="carol-alert-warning wide" role="status">
                 <strong>Stoc redus:</strong> @string.Join(", ", lowStock.Select(d => $"{d.Name} ({d.TotalStock} g)"))
-                — <a href="/dishes">actualizeaza stocul</a>
+                — <a href="dishes">actualizeaza stocul</a>
             </div>
         }
 

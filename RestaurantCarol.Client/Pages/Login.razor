@@ -55,7 +55,7 @@
                     }
                 </button>
 
-                <button type="button" class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("/")'>
+                <button type="button" class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("./")'>
                     Back
                 </button>
             </div>
@@ -83,17 +83,17 @@
                 switch (response.User.Role)
                 {
                     case UserRole.Chef:
-                        Navigation.NavigateTo("/chef");
+                        Navigation.NavigateTo("chef");
                         break;
                     case UserRole.DeliveryDriver:
-                        Navigation.NavigateTo("/delivery");
+                        Navigation.NavigateTo("delivery");
                         break;
                     case UserRole.Manager:
-                        Navigation.NavigateTo("/manager");
+                        Navigation.NavigateTo("manager");
                         break;
                     case UserRole.Customer:
                     default:
-                        Navigation.NavigateTo("/menu");
+                        Navigation.NavigateTo("menu");
                         break;
                 }
             }

@@ -11,6 +11,10 @@ public interface IOrderHttpClient
     Task<ApiResult<List<OrderDto>>> GetMyOrdersAsync();
     Task<ApiResult<OrderDto>> CancelMyOrderAsync(int orderId);
 
+    // plata online (Stripe)
+    Task<ApiResult<CheckoutSessionDto>> StartOnlinePaymentAsync(PlaceOrderRequest request);
+    Task<ApiResult<OrderDto>> ConfirmOnlinePaymentAsync(string sessionId);
+
     // bucatar / manager
     Task<ApiResult<List<OrderDto>>> GetAllOrdersAsync(bool activeOnly);
     Task<ApiResult<OrderDto>> ChangeStatusAsync(int orderId, OrderStatus status);

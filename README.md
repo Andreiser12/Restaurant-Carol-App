@@ -56,7 +56,7 @@ Run the scripts from the `Database` folder in this order (SSMS or `sqlcmd`):
 4. `04_DateDeTest.sql` – test data (optional)
 
 ### Existing database (created with the old scripts)
-Back it up, then run `05_MigrareBazaExistenta.sql`, followed by `02_TipuriTabel.sql` and `03_ProceduriStocate.sql`. The migration moves the old delivery addresses into the `AdresaLivrare` table, drops the redundant columns and reserves stock for orders that are still in progress.
+Back it up, then run `05_MigrareBazaExistenta.sql`, `06_PlataOnline.sql`, `02_TipuriTabel.sql` and `03_ProceduriStocate.sql`. The migration moves the old delivery addresses into the `AdresaLivrare` table, drops the redundant columns and reserves stock for orders that are still in progress.
 
 ### Test accounts
 
@@ -86,3 +86,28 @@ dotnet test RestaurantCarol.Tests
 ```
 
 The GitHub Actions workflow `.github/workflows/ci.yml` builds the API and the Blazor client and runs the tests on every push and pull request to `main`.
+
+## Activity log
+
+Every API request is written to `RestaurantCarol.API/logs/activitate-YYYYMMDD.log` (one file per day, kept for 30 days): who made it (email and role, or guest), the method and address, the HTTP status and the duration. Logins (successful and failed), new accounts, placed orders and online payments get their own entries. Warnings and errors also go to `logs/erori-YYYYMMDD.log`. The manager can read and search the log from the site, on the **Jurnal activitate** page (`/logs`). Logging uses Serilog.
+
+## Online payments (Stripe, test mode)
+
+At checkout the customer chooses cash on delivery or card. Card payments go through Stripe Checkout: the API computes the total, sends the customer to Stripe's payment page and, when they come back, checks the payment directly with Stripe before saving the order. A payment creates at most one order (unique index on `Comanda.IdPlataStripe`). If the order cannot be saved after payment (stock ran out) or a paid order is cancelled, the money is refunded automatically.
+
+Setup (test mode, no real money):
+1. Create a free account at https://dashboard.stripe.com and copy the **secret test key** (`sk_test_...`) from Developers → API keys.
+2. Store it as a user secret (it is never committed):
+   ```
+   dotnet user-secrets set "Stripe:SecretKey" "sk_test_..." --project RestaurantCarol.API
+   ```
+3. Restart the API. Pay with the test card `4242 4242 4242 4242`, any future expiry date and any CVC.
+
+Without a key the site still works; the card option answers that online payment is unavailable.
+
+## Hosting and SEO
+
+The workflow `.github/workflows/deploy-pages.yml` publishes the Blazor client to GitHub Pages on every push to `main`: https://andreiser12.github.io/Restaurant-Carol-App/ (enable it once in Settings → Pages → Source: GitHub Actions). The online version contains the pages, images and carousel; the API and the SQL Server database run locally, so menu data, accounts and orders work only when the app is run locally.
+
+`index.html` has a description, keywords, canonical address and Open Graph tags; `robots.txt` and `sitemap.xml` are in `wwwroot`. Check the score with Chrome DevTools → Lighthouse → category SEO.
+

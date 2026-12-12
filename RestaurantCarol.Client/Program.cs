@@ -19,6 +19,7 @@ builder.Services.AddScoped<IMenuHttpClient, MenuHttpClient>();
 builder.Services.AddScoped<IOrderHttpClient, OrderHttpClient>();
 builder.Services.AddScoped<IAddressHttpClient, AddressHttpClient>();
 builder.Services.AddScoped<IDishAdminHttpClient, DishAdminHttpClient>();
+builder.Services.AddScoped<ILogsHttpClient, LogsHttpClient>();
 builder.Services.AddScoped<CartService>();
 
 await builder.Build().RunAsync();

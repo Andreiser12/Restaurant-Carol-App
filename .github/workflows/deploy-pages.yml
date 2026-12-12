@@ -1,0 +1,65 @@
+# Publicarea site-ului (clientul Blazor WebAssembly) pe GitHub Pages, la fiecare push pe main.
+# Adresa: https://<utilizator>.github.io/<repository>/
+#
+# Activare (o singura data): Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+#
+# Pe GitHub Pages ruleaza doar partea din browser (pagini, imagini, carusel). API-ul si baza de date
+# SQL Server raman locale, deci datele din meniu si comenzile functioneaza doar cand rulezi local.
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# O singura publicare odata; una noua o anuleaza pe cea in asteptare.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descarca codul
+        uses: actions/checkout@v4
+
+      - name: Instaleaza .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publica clientul Blazor
+        run: dotnet publish RestaurantCarol.Client/RestaurantCarol.Client.csproj -c Release -o publish
+
+      - name: Pregateste fisierele pentru GitHub Pages
+        run: |
+          cd publish/wwwroot
+          # Site-ul e servit din subfolderul /<repository>/, nu din radacina domeniului.
+          sed -i 's|<base href="/" />|<base href="/${{ github.event.repository.name }}/" />|' index.html
+          # Adresele interne (ex: /menu) nu exista ca fisiere: GitHub Pages serveste 404.html,
+          # care e o copie a aplicatiei, iar routerul Blazor afiseaza pagina ceruta.
+          cp index.html 404.html
+          # Fara acest fisier, GitHub Pages ignora folderul _framework (incepe cu "_").
+          touch .nojekyll
+
+      - name: Incarca site-ul
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: publish/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publica pe GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

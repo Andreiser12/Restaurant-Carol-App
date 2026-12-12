@@ -15,6 +15,11 @@ public class Order
     public decimal Discount { get; set; }
     public OrderStatus Status { get; set; }
 
+    /// <summary>Id-ul sesiunii de plata Stripe; null = plata numerar la livrare.</summary>
+    public string? PaymentId { get; set; }
+
+    public bool IsPaidOnline => !string.IsNullOrEmpty(PaymentId);
+
     public string CustomerFirstName { get; set; } = string.Empty;
     public string CustomerLastName { get; set; } = string.Empty;
     public string? CustomerPhone { get; set; }

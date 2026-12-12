@@ -2,6 +2,7 @@ using RestaurantCarol.API.Mapping;
 using RestaurantCarol.Domain.Entities;
 using RestaurantCarol.Domain.Enums;
 using RestaurantCarol.Domain.Interfaces;
+using RestaurantCarol.Infrastructure.Logging;
 using RestaurantCarol.Shared.DTOs.Auth;
 
 namespace RestaurantCarol.API.Services;
@@ -11,12 +12,15 @@ public class AuthService : IAuthService
     private readonly IUserRepository _userRepository;
     private readonly ITokenService _tokenService;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly ILogger _activityLog;
 
-    public AuthService(IUserRepository userRepository, ITokenService tokenService, IPasswordHasher passwordHasher)
+    public AuthService(IUserRepository userRepository, ITokenService tokenService, IPasswordHasher passwordHasher,
+        ILoggerFactory loggerFactory)
     {
         _userRepository = userRepository;
         _tokenService = tokenService;
         _passwordHasher = passwordHasher;
+        _activityLog = loggerFactory.CreateLogger(ActivityLog.Category);
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
@@ -32,8 +36,11 @@ public class AuthService : IAuthService
         // ar putea afla ce adrese de email au cont pe site.
         if (user == null || !_passwordHasher.Verify(request.Password, user.PasswordHash))
         {
+            _activityLog.LogWarning("Autentificare esuata pentru {Email}", NormalizeEmail(request.Email));
             return Fail("Invalid email or password.");
         }
+
+        _activityLog.LogInformation("Autentificare reusita: {Email} ({Role})", user.Email, user.Role);
 
         return new AuthResponse
         {
@@ -66,6 +73,7 @@ public class AuthService : IAuthService
         };
 
         newUser.Id = await _userRepository.CreateUserAsync(newUser);
+        _activityLog.LogInformation("Cont nou de client creat: {Email} (id {UserId})", newUser.Email, newUser.Id);
 
         return new AuthResponse
         {

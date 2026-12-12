@@ -21,7 +21,7 @@ html, body {
     position: relative;
     min-height: 100vh;
     width: 100%;
-    background-image: linear-gradient(rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.25)), url('/images/carol_background.jpg');
+    background-image: linear-gradient(rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.25)), url('../images/carol_background.jpg');
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
@@ -408,7 +408,7 @@ html, body {
 .menu-page-container {
     min-height: 100vh;
     width: 100%;
-    background-image: linear-gradient(rgba(30, 28, 29, 0.65), rgba(30, 28, 29, 0.65)), url('/images/interior_background.jpg');
+    background-image: linear-gradient(rgba(30, 28, 29, 0.65), rgba(30, 28, 29, 0.65)), url('../images/interior_background.jpg');
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
@@ -1295,4 +1295,41 @@ button.btn-gold-action:disabled { opacity: 0.6; cursor: not-allowed; }
     .carol-card {
         animation: none;
     }
+}
+
+/* ---------- Checkout: alegerea metodei de plata ---------- */
+.payment-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 28px;
+    border: none;
+    padding: 0;
+    margin: 0 0 12px 0;
+}
+
+/* ---------- Jurnal de activitate (pagina /logs) ---------- */
+.log-toolbar {
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 16px;
+}
+
+.log-view {
+    background-color: #1e1c1d;
+    color: #e8e2d6;
+    border: 1px solid rgba(210, 175, 109, 0.35);
+    border-radius: 8px;
+    padding: 14px 16px;
+    max-height: 60vh;
+    overflow: auto;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    white-space: pre;
+}
+
+.log-view .log-warning { color: #f4b860; }
+.log-view .log-error { color: #ff8a80; }
+
+@media (max-width: 720px) {
+    .log-view { white-space: pre-wrap; word-break: break-word; }
 }

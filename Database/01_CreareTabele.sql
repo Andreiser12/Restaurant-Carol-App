@@ -149,11 +149,17 @@ CREATE TABLE Comanda (
     CostMancare        DECIMAL(10,2) NOT NULL CONSTRAINT CK_Comanda_CostMancare CHECK (CostMancare >= 0),
     CostTransport      DECIMAL(10,2) NOT NULL CONSTRAINT CK_Comanda_CostTransport CHECK (CostTransport >= 0),
     Discount           DECIMAL(10,2) NOT NULL CONSTRAINT CK_Comanda_Discount CHECK (Discount >= 0),
+    -- Id-ul sesiunii de plata Stripe; NULL = plata numerar la livrare.
+    IdPlataStripe      NVARCHAR(255) NULL,
     CONSTRAINT FK_Comanda_Utilizator
         FOREIGN KEY (IdUtilizator) REFERENCES Utilizator(IdUtilizator),
     CONSTRAINT FK_Comanda_AdresaLivrare
         FOREIGN KEY (IdAdresaLivrare) REFERENCES AdresaLivrare(IdAdresa) ON DELETE SET NULL
 );
+GO
+
+-- O plata online poate corespunde unei singure comenzi (protectie la confirmarea dubla).
+CREATE UNIQUE INDEX UX_Comanda_IdPlataStripe ON Comanda(IdPlataStripe) WHERE IdPlataStripe IS NOT NULL;
 GO
 
 CREATE TABLE ItemComanda (

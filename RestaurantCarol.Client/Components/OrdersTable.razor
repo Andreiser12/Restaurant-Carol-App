@@ -63,6 +63,7 @@ else
                         </td>
                         <td data-label="Total" class="num">
                             <strong>@order.Total.ToString("0.00") lei</strong>
+                            <br /><small class="text-muted-light">@(order.PaidOnline ? "platita cu cardul" : "plata la livrare")</small>
                             @if (order.Discount > 0)
                             {
                                 <br /><small class="text-muted-light">reducere @order.Discount.ToString("0.00")</small>

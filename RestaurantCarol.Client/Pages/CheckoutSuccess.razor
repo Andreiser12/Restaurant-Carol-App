@@ -1,0 +1,69 @@
+@page "/checkout/success"
+@attribute [Authorize(Roles = "Customer")]
+@inject IOrderHttpClient OrderClient
+@inject CartService Cart
+@inject IJSRuntime JS
+
+<PageTitle>Plata confirmata - Restaurant Carol</PageTitle>
+
+<div class="restaurant-background-page">
+    <PageHeader Title="Plata online" Subtitle="Confirmarea comenzii">
+        <a href="orders">Comenzile mele</a>
+    </PageHeader>
+
+    <section class="carol-panel">
+        @if (order is not null)
+        {
+            <h2>Multumim! Plata a fost primita.</h2>
+            <p>
+                Comanda <strong>@order.Code</strong> a fost inregistrata si a fost platita online
+                (<strong>@order.Total.ToString("0.00") lei</strong>).
+            </p>
+            @if (order.EstimatedDelivery is not null)
+            {
+                <p>Livrare estimata: <strong>@order.EstimatedDelivery.Value.ToString("HH:mm")</strong>.</p>
+            }
+            <a class="btn-gold-action" href="orders?placed=@Uri.EscapeDataString(order.Code)">Vezi comenzile mele</a>
+        }
+        else if (error is not null)
+        {
+            <h2>Comanda nu a putut fi confirmata</h2>
+            <div class="carol-alert-danger wide" role="alert">@error</div>
+            <a class="btn-gold-action" href="checkout">Inapoi la cos</a>
+        }
+        else
+        {
+            <p class="carol-empty" role="status">Se verifica plata...</p>
+        }
+    </section>
+</div>
+
+@code {
+    /// <summary>Id-ul sesiunii Stripe, pus de Stripe in adresa paginii.</summary>
+    [SupplyParameterFromQuery(Name = "session_id")]
+    public string? SessionId { get; set; }
+
+    private OrderDto? order;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (string.IsNullOrWhiteSpace(SessionId))
+        {
+            error = "Lipseste identificatorul platii.";
+            return;
+        }
+
+        // Serverul verifica plata direct la Stripe si abia apoi creeaza comanda.
+        var result = await OrderClient.ConfirmOnlinePaymentAsync(SessionId);
+        if (!result.Success || result.Data is null)
+        {
+            error = result.Error;
+            return;
+        }
+
+        order = result.Data;
+        Cart.Clear();
+        await JS.InvokeVoidAsync("sessionStorage.removeItem", Checkout.PendingCartKey);
+    }
+}

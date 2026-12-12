@@ -78,7 +78,7 @@
                     }
                 </button>
 
-                <button type="button" class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("/")'>
+                <button type="button" class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("./")'>
                     Back
                 </button>
             </div>
@@ -106,7 +106,7 @@
             {
                 successMessage = "Account created successfully! Redirecting...";
                 await Task.Delay(1500);
-                Navigation.NavigateTo("/dashboard");
+                Navigation.NavigateTo("dashboard");
             }
             else
             {

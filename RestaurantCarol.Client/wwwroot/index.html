@@ -1,29 +1,50 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ro">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Restaurant Carol</title>
+    <title>Restaurant Carol - Bucatarie europeana si livrare la domiciliu</title>
+    <!-- base href este "/" local; la publicarea pe GitHub Pages, workflow-ul il schimba in "/Restaurant-Carol-App/" -->
     <base href="/" />
+
+    <!-- SEO -->
+    <meta name="description" content="Restaurant Carol: meniu de bucatarie europeana si romaneasca - pizza, paste, ciorbe, preparate la gratar si deserturi. Comanda online cu livrare la domiciliu si plata cu cardul." />
+    <meta name="keywords" content="restaurant, Carol, meniu, livrare mancare, comanda online, pizza, paste, ciorba, desert" />
+    <meta name="robots" content="index, follow" />
+    <meta name="author" content="Restaurant Carol" />
+    <meta name="theme-color" content="#373334" />
+    <link rel="canonical" href="https://andreiser12.github.io/Restaurant-Carol-App/" />
+
+    <!-- Previzualizarea linkului pe retelele sociale (Open Graph) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Restaurant Carol" />
+    <meta property="og:title" content="Restaurant Carol - Bucatarie europeana" />
+    <meta property="og:description" content="Meniu de bucatarie europeana si romaneasca, comanda online cu livrare la domiciliu." />
+    <meta property="og:image" content="https://andreiser12.github.io/Restaurant-Carol-App/images/carol_logo.png" />
+    <meta property="og:url" content="https://andreiser12.github.io/Restaurant-Carol-App/" />
+    <meta property="og:locale" content="ro_RO" />
+
     <link rel="stylesheet" href="css/bootstrap/bootstrap.min.css" />
-    <link rel="stylesheet" href="css/app.css?v=3.2" />
+    <link rel="stylesheet" href="css/app.css?v=3.3" />
     <link rel="icon" type="image/png" href="favicon.png" />
-    <link href="RestaurantCarol.Client.styles.css?v=3.1" rel="stylesheet" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link href="RestaurantCarol.Client.styles.css?v=3.2" rel="stylesheet" />
 </head>
 
 <body>
     <div id="app">
         <div style="min-height: 100vh; background-color: #2b2728; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #D2AF6D;">
-            <img src="images/carol_logo.png" alt="Logo" style="width: 100px; height: 100px; margin-bottom: 20px;" />
-            <h2>Loading Restaurant Carol...</h2>
+            <img src="images/carol_logo.png" alt="Logo Restaurant Carol" style="width: 100px; height: 100px; margin-bottom: 20px;" />
+            <h1 style="font-size: 1.6rem; font-weight: 400;">Restaurant Carol</h1>
+            <p>Se incarca meniul...</p>
         </div>
     </div>
 
     <div id="blazor-error-ui">
         An unhandled error has occurred.
-        <a href="" class="reload">Reload</a>
-        <a class="dismiss">🗙</a>
+        <a href="" class="reload" role="button">Reincarca pagina</a>
+        <a class="dismiss" role="button" aria-label="Inchide mesajul">🗙</a>
     </div>
 
     <script>

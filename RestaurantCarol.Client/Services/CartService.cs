@@ -68,6 +68,18 @@ public class CartService
         }
     }
 
+    /// <summary>Inlocuieste continutul cosului (ex: restaurarea cosului dupa o plata anulata).</summary>
+    public void ReplaceWith(IEnumerable<CartItemDto> items)
+    {
+        _items.Clear();
+        foreach (var item in items.Where(i => i.Quantity > 0))
+        {
+            item.Quantity = Math.Min(item.Quantity, MaxQuantityPerDish);
+            _items.Add(item);
+        }
+        NotifyStateChanged();
+    }
+
     public void Clear()
     {
         _items.Clear();

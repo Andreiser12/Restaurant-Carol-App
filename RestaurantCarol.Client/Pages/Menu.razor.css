@@ -2,7 +2,7 @@
 .wpf-window-container {
     min-height: 100vh;
     width: 100%;
-    background-image: linear-gradient(rgba(30, 28, 29, 0.70), rgba(30, 28, 29, 0.70)), url('/images/interior_background.jpg');
+    background-image: linear-gradient(rgba(30, 28, 29, 0.70), rgba(30, 28, 29, 0.70)), url('images/interior_background.jpg');
     background-size: cover;
     background-position: center;
     background-attachment: fixed;

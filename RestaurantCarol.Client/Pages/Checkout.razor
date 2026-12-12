@@ -5,21 +5,27 @@
 @inject IOrderHttpClient OrderClient
 @inject IAddressHttpClient AddressClient
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 <PageTitle>Finalizare comanda - Restaurant Carol</PageTitle>
 
 <div class="restaurant-background-page">
     <PageHeader Title="Finalizare comanda" Subtitle="Verifica produsele si alege adresa de livrare">
-        <a href="/orders">Comenzile mele</a>
-        <a href="/addresses">Adresele mele</a>
+        <a href="orders">Comenzile mele</a>
+        <a href="addresses">Adresele mele</a>
     </PageHeader>
 
     <section class="carol-panel">
+        @if (infoMessage is not null)
+        {
+            <div class="carol-alert-success wide" role="status">@infoMessage</div>
+        }
+
         @if (Cart.Items.Count == 0)
         {
             <h2>Cosul este gol</h2>
             <p class="carol-empty">Adauga preparate din meniu, apoi revino aici.</p>
-            <a class="btn-gold-action" href="/menu">Mergi la meniu</a>
+            <a class="btn-gold-action" href="menu">Mergi la meniu</a>
         }
         else
         {
@@ -118,11 +124,31 @@
                         <tr><th scope="row">Puncte de fidelitate castigate</th><td class="num">@quote.PointsToEarn</td></tr>
                     </tbody>
                 </table>
-                <p class="carol-hint">Plata se face la livrare. Preturile sunt cele din meniul curent.</p>
+                <p class="carol-hint">Preturile sunt cele din meniul curent.</p>
             }
             else if (quoteError is null)
             {
                 <p class="carol-empty">Se calculeaza totalul...</p>
+            }
+
+            <h2>4. Metoda de plata</h2>
+            <fieldset class="payment-options">
+                <legend class="visually-hidden">Alege metoda de plata</legend>
+                <label class="carol-check">
+                    <input type="radio" name="payment" checked="@(!payOnline)" @onchange="() => payOnline = false" />
+                    Numerar la livrare
+                </label>
+                <label class="carol-check">
+                    <input type="radio" name="payment" checked="@payOnline" @onchange="() => payOnline = true" />
+                    Card online (Stripe)
+                </label>
+            </fieldset>
+            @if (payOnline)
+            {
+                <p class="carol-hint">
+                    Vei fi trimis pe pagina securizata Stripe. Site-ul este in modul de test: plateste cu cardul
+                    <strong>4242 4242 4242 4242</strong>, orice data viitoare si orice CVC.
+                </p>
             }
 
             @if (quoteError is not null)
@@ -135,7 +161,7 @@
             }
 
             <button type="button" class="btn-carol-gold" disabled="@(!CanPlaceOrder)" @onclick="PlaceOrderAsync">
-                @(isPlacing ? "Se trimite comanda..." : quote is null ? "Plaseaza comanda" : $"Plaseaza comanda • {quote.Total:0.00} lei")
+                @ButtonText
             </button>
         }
     </section>
@@ -151,6 +177,20 @@
     private string? quoteError;
     private string? errorMessage;
     private bool isPlacing;
+    private bool payOnline;
+    private string? infoMessage;
+
+    /// <summary>"canceled" cand clientul se intoarce de pe pagina Stripe fara sa plateasca.</summary>
+    [SupplyParameterFromQuery(Name = "payment")]
+    public string? PaymentStatus { get; set; }
+
+    /// <summary>Cosul e pastrat in browser cat timp clientul e pe pagina Stripe (pagina se reincarca la intoarcere).</summary>
+    public const string PendingCartKey = "carol-pending-cart";
+
+    private string ButtonText =>
+        isPlacing ? (payOnline ? "Se deschide pagina de plata..." : "Se trimite comanda...")
+        : (payOnline ? "Plateste cu cardul" : "Plaseaza comanda")
+          + (quote is null ? "" : $" • {quote.Total:0.00} lei");
 
     // Fiecare modificare a cosului cere un total nou. Daca utilizatorul apasa "+" de 3 ori repede,
     // raspunsurile pot sosi in alta ordine decat cererile. Numaram cererile si pastram doar
@@ -162,6 +202,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (PaymentStatus == "canceled")
+        {
+            await RestorePendingCartAsync();
+            infoMessage = "Plata a fost anulata. Cosul tau a ramas neschimbat.";
+        }
+
         Cart.OnChange += OnCartChanged;
         await Task.WhenAll(LoadAddressesAsync(), RefreshQuoteAsync());
     }
@@ -239,6 +285,12 @@
             AddressId = selectedAddressId,
             Items = Cart.Items.Select(i => new OrderItemRequest { DishId = i.DishId, Quantity = i.Quantity }).ToList()
         };
+        if (payOnline)
+        {
+            await StartOnlinePaymentAsync(request);
+            return;
+        }
+
         var result = await OrderClient.PlaceOrderAsync(request);
         isPlacing = false;
 
@@ -249,7 +301,40 @@
         }
 
         Cart.Clear();
-        Navigation.NavigateTo($"/orders?placed={Uri.EscapeDataString(result.Data.Code)}");
+        Navigation.NavigateTo($"orders?placed={Uri.EscapeDataString(result.Data.Code)}");
+    }
+
+    private async Task StartOnlinePaymentAsync(PlaceOrderRequest request)
+    {
+        var result = await OrderClient.StartOnlinePaymentAsync(request);
+        if (!result.Success || result.Data is null)
+        {
+            isPlacing = false;
+            errorMessage = result.Error;
+            return;
+        }
+
+        // Plecarea pe Stripe reincarca aplicatia, deci cosul din memorie s-ar pierde.
+        await JS.InvokeVoidAsync("sessionStorage.setItem", PendingCartKey,
+            System.Text.Json.JsonSerializer.Serialize(Cart.Items));
+        Navigation.NavigateTo(result.Data.Url, forceLoad: true);
+    }
+
+    private async Task RestorePendingCartAsync()
+    {
+        var json = await JS.InvokeAsync<string?>("sessionStorage.getItem", PendingCartKey);
+        await JS.InvokeVoidAsync("sessionStorage.removeItem", PendingCartKey);
+        if (string.IsNullOrEmpty(json) || Cart.Items.Count > 0) return;
+
+        try
+        {
+            var items = System.Text.Json.JsonSerializer.Deserialize<List<CartItemDto>>(json);
+            if (items is not null) Cart.ReplaceWith(items);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // continut vechi sau modificat manual: il ignoram
+        }
     }
 
     public void Dispose() => Cart.OnChange -= OnCartChanged;

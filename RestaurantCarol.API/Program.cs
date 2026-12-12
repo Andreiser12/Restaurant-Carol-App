@@ -8,9 +8,41 @@ using RestaurantCarol.Gateway.Payment;
 using RestaurantCarol.Gateway.Repositories;
 using RestaurantCarol.Infrastructure;
 using RestaurantCarol.Infrastructure.ExceptionHandling;
+using RestaurantCarol.Infrastructure.Logging;
 using RestaurantCarol.Persistence;
+using Serilog;
+using Serilog.Events;
+using Serilog.Filters;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ---------------------------------------------------------------------------
+// Logging (Serilog): pe langa consola, scriem in fisiere text, cate unul pe zi:
+//   logs/activitate-AAAAMMZZ.log - actiunile utilizatorilor (categoria UserActivity)
+//   logs/erori-AAAAMMZZ.log      - avertismente si erori ale aplicatiei
+// Fisierele se pastreaza 30 de zile si pot fi consultate de manager din site (pagina /logs).
+// ---------------------------------------------------------------------------
+var logFolder = Path.Combine(builder.Environment.ContentRootPath, ActivityLog.Folder);
+builder.Host.UseSerilog((context, logger) => logger
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
+    .MinimumLevel.Override("System", LogEventLevel.Warning)
+    .WriteTo.Console()
+    .WriteTo.Logger(activity => activity
+        .Filter.ByIncludingOnly(Matching.FromSource(ActivityLog.Category))
+        .WriteTo.File(
+            Path.Combine(logFolder, ActivityLog.FilePrefix + ".log"),
+            rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: 30,
+            shared: true,
+            outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss} [{Level:u3}] {Message:lj}{NewLine}"))
+    .WriteTo.File(
+        Path.Combine(logFolder, "erori-.log"),
+        restrictedToMinimumLevel: LogEventLevel.Warning,
+        rollingInterval: RollingInterval.Day,
+        retainedFileCountLimit: 30,
+        shared: true,
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}"));
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -140,6 +172,7 @@ if (app.Environment.IsDevelopment())
 app.UseCors("AllowBlazorClient");
 
 app.UseAuthentication(); // cine esti? (citeste si verifica tokenul)
+app.UseMiddleware<UserActivityMiddleware>(); // jurnalul de activitate (dupa autentificare: stim cine e)
 app.UseAuthorization();  // ai voie? (verifica [Authorize] si rolurile)
 
 app.MapControllers();

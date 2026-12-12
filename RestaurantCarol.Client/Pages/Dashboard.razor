@@ -7,7 +7,7 @@
 
 <div class="restaurant-background-page">
     <header class="restaurant-header">
-        <a href="/"><img src="images/carol_logo.png" alt="Logo Restaurant Carol" class="restaurant-logo" /></a>
+        <a href="./"><img src="images/carol_logo.png" alt="Logo Restaurant Carol" class="restaurant-logo" /></a>
         <div class="restaurant-header-text">
             <h1>Restaurant Carol</h1>
             <p>Contul meu</p>
@@ -55,9 +55,9 @@
             @if (user.Role == UserRole.Customer)
             {
                 <h3 class="section-title">Comenzi</h3>
-                <button class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("/menu")'>Vezi meniul si comanda</button>
-                <button class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("/orders")'>Comenzile mele</button>
-                <button class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("/addresses")'>Adresele mele</button>
+                <button class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("menu")'>Vezi meniul si comanda</button>
+                <button class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("orders")'>Comenzile mele</button>
+                <button class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("addresses")'>Adresele mele</button>
             }
             else
             {
@@ -66,11 +66,11 @@
                 <div class="role-cards-grid">
                     @if (user.Role is UserRole.Chef or UserRole.Manager)
                     {
-                        <a href="/chef" class="role-circle-card">
+                        <a href="chef" class="role-circle-card">
                             <div class="role-circle-image"><img src="images/categorie_mancare.png" alt="" /></div>
                             <span class="role-circle-title">Bucatarie</span>
                         </a>
-                        <a href="/dishes" class="role-circle-card">
+                        <a href="dishes" class="role-circle-card">
                             <div class="role-circle-image"><img src="images/categorie_populare.png" alt="" /></div>
                             <span class="role-circle-title">Gestionare meniu</span>
                         </a>
@@ -78,7 +78,7 @@
 
                     @if (user.Role is UserRole.DeliveryDriver or UserRole.Manager)
                     {
-                        <a href="/delivery" class="role-circle-card">
+                        <a href="delivery" class="role-circle-card">
                             <div class="role-circle-image"><img src="images/carol_logo.png" alt="" /></div>
                             <span class="role-circle-title">Livrari</span>
                         </a>
@@ -86,7 +86,7 @@
 
                     @if (user.Role == UserRole.Manager)
                     {
-                        <a href="/manager" class="role-circle-card">
+                        <a href="manager" class="role-circle-card">
                             <div class="role-circle-image"><img src="images/categorie_bauturi.png" alt="" /></div>
                             <span class="role-circle-title">Panou manager</span>
                         </a>
@@ -124,6 +124,6 @@
     private async Task HandleLogout()
     {
         await AuthClient.LogoutAsync();
-        Navigation.NavigateTo("/login");
+        Navigation.NavigateTo("login");
     }
 }

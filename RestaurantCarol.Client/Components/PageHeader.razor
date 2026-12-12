@@ -1,6 +1,6 @@
 @* Antetul comun al paginilor interne: logo, titlu, subtitlu si linkuri de navigare. *@
 <header class="restaurant-header">
-    <a href="/" title="Pagina de start"><img src="images/carol_logo.png" alt="Logo Restaurant Carol" class="restaurant-logo" /></a>
+    <a href="./" title="Pagina de start"><img src="images/carol_logo.png" alt="Logo Restaurant Carol" class="restaurant-logo" /></a>
     <div class="restaurant-header-text">
         <h1>@Title</h1>
         @if (!string.IsNullOrEmpty(Subtitle))
@@ -11,8 +11,8 @@
 </header>
 
 <nav class="carol-page-nav" aria-label="Navigare">
-    <a href="/menu">Meniu</a>
-    <a href="/dashboard">Contul meu</a>
+    <a href="menu">Meniu</a>
+    <a href="dashboard">Contul meu</a>
     @ChildContent
 </nav>
 

@@ -39,6 +39,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
         command.Parameters.Add(TableParameter("@itemeComanda", "dbo.ItemComandaType", items));
         var idParam = OutputInt("@idComanda");
         command.Parameters.Add(idParam);
+        command.Parameters.Add(new SqlParameter("@idPlataStripe", DbValue(order.PaymentId)));
 
         await command.ExecuteNonQueryAsync();
         return (int)idParam.Value;
@@ -69,6 +70,15 @@ public class OrderRepository : BaseRepository, IOrderRepository
         command.Parameters.Add(new SqlParameter("@idComanda", orderId));
         command.Parameters.Add(new SqlParameter("@nouaStare", DbEnumMapper.ToDb(status)));
         await command.ExecuteNonQueryAsync();
+    }
+
+    public async Task<int?> GetOrderIdByPaymentAsync(string paymentId)
+    {
+        await using var connection = await OpenConnectionAsync();
+        await using var command = Procedure(connection, "GetIdComandaByPlata");
+        command.Parameters.Add(new SqlParameter("@idPlataStripe", paymentId));
+        var result = await command.ExecuteScalarAsync();
+        return result is int id ? id : null;
     }
 
     public async Task<int> CountRecentOrdersAsync(int userId, int days)
@@ -109,6 +119,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 DeliveryCost = reader.GetDecimal(reader.GetOrdinal("CostTransport")),
                 Discount = reader.GetDecimal(reader.GetOrdinal("Discount")),
                 Status = DbEnumMapper.ToOrderStatus(reader.GetString(reader.GetOrdinal("Stare"))),
+                PaymentId = reader.GetNullableString("IdPlataStripe"),
                 CustomerLastName = reader.GetString(reader.GetOrdinal("NumeClient")),
                 CustomerFirstName = reader.GetString(reader.GetOrdinal("PrenumeClient")),
                 CustomerPhone = reader.GetNullableString("TelefonClient"),

@@ -65,7 +65,7 @@ AS
     SELECT
         c.IdComanda, c.CodComanda, c.IdUtilizator, c.IdAdresaLivrare,
         c.DataComanda, c.OraEstimataLivrare,
-        c.CostMancare, c.CostTransport, c.Discount, c.Stare,
+        c.CostMancare, c.CostTransport, c.Discount, c.Stare, c.IdPlataStripe,
         u.Nume    AS NumeClient,
         u.Prenume AS PrenumeClient,
         u.Telefon AS TelefonClient,
@@ -732,7 +732,8 @@ CREATE OR ALTER PROCEDURE dbo.PlaseazaComanda
     @costTransport      DECIMAL(10,2),
     @discount           DECIMAL(10,2),
     @itemeComanda       dbo.ItemComandaType READONLY,
-    @idComanda          INT OUTPUT
+    @idComanda          INT OUTPUT,
+    @idPlataStripe      NVARCHAR(255) = NULL   -- NULL = plata la livrare
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -749,9 +750,9 @@ BEGIN
             THROW 51003, N'Adresa de livrare nu apartine utilizatorului.', 1;
 
         INSERT INTO dbo.Comanda (CodComanda, IdUtilizator, IdAdresaLivrare, DataComanda,
-                                 OraEstimataLivrare, Stare, CostMancare, CostTransport, Discount)
+                                 OraEstimataLivrare, Stare, CostMancare, CostTransport, Discount, IdPlataStripe)
         VALUES (@codComanda, @idUtilizator, @idAdresaLivrare, GETDATE(),
-                @oraEstimataLivrare, N'inregistrata', @costMancare, @costTransport, @discount);
+                @oraEstimataLivrare, N'inregistrata', @costMancare, @costTransport, @discount, @idPlataStripe);
 
         SET @idComanda = SCOPE_IDENTITY();
 
@@ -768,6 +769,16 @@ BEGIN
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         THROW;
     END CATCH
+END
+GO
+
+-- Comanda creata pentru o plata online (sau NULL daca plata nu a fost inca transformata in comanda).
+CREATE OR ALTER PROCEDURE dbo.GetIdComandaByPlata
+    @idPlataStripe NVARCHAR(255)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT IdComanda FROM dbo.Comanda WHERE IdPlataStripe = @idPlataStripe;
 END
 GO
 

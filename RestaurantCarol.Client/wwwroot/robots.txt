@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://andreiser12.github.io/Restaurant-Carol-App/sitemap.xml

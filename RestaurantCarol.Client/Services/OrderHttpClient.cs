@@ -20,6 +20,12 @@ public class OrderHttpClient : ApiClientBase, IOrderHttpClient
     public Task<ApiResult<OrderDto>> CancelMyOrderAsync(int orderId) =>
         PostAsync<OrderDto>($"api/orders/{orderId}/cancel");
 
+    public Task<ApiResult<CheckoutSessionDto>> StartOnlinePaymentAsync(PlaceOrderRequest request) =>
+        PostAsync<CheckoutSessionDto>("api/payments/checkout-session", request);
+
+    public Task<ApiResult<OrderDto>> ConfirmOnlinePaymentAsync(string sessionId) =>
+        PostAsync<OrderDto>("api/payments/confirm", new ConfirmPaymentRequest { SessionId = sessionId });
+
     public Task<ApiResult<List<OrderDto>>> GetAllOrdersAsync(bool activeOnly) =>
         GetAsync<List<OrderDto>>($"api/orders?activeOnly={(activeOnly ? "true" : "false")}");
 

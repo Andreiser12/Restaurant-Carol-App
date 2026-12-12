@@ -7,9 +7,10 @@
 
 <div class="restaurant-background-page">
     <PageHeader Title="Panou manager" Subtitle="Comenzi, meniu si stocuri">
-        <a href="/dishes">Gestionare meniu</a>
-        <a href="/chef">Bucatarie</a>
-        <a href="/delivery">Livrari</a>
+        <a href="dishes">Gestionare meniu</a>
+        <a href="logs">Jurnal activitate</a>
+        <a href="chef">Bucatarie</a>
+        <a href="delivery">Livrari</a>
     </PageHeader>
 
     <section class="carol-panel">
@@ -74,7 +75,7 @@
                         @foreach (var dish in lowStock)
                         {
                             <tr @key="dish.Id">
-                                <td data-label="Preparat"><a href="/dishes?edit=@dish.Id">@dish.Name</a></td>
+                                <td data-label="Preparat"><a href="dishes?edit=@dish.Id">@dish.Name</a></td>
                                 <td data-label="Categorie">@dish.CategoryName</td>
                                 <td data-label="Stoc" class="num">@dish.TotalStock</td>
                                 <td data-label="Portii" class="num">@(dish.PortionSize > 0 ? dish.TotalStock / dish.PortionSize : 0)</td>
