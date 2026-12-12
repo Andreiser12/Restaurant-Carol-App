@@ -1,7 +1,7 @@
+using RestaurantCarol.API.Mapping;
 using RestaurantCarol.Domain.Entities;
 using RestaurantCarol.Domain.Enums;
 using RestaurantCarol.Domain.Interfaces;
-using RestaurantCarol.Infrastructure.Services;
 using RestaurantCarol.Shared.DTOs.Auth;
 
 namespace RestaurantCarol.API.Services;
@@ -10,108 +10,79 @@ public class AuthService : IAuthService
 {
     private readonly IUserRepository _userRepository;
     private readonly ITokenService _tokenService;
+    private readonly IPasswordHasher _passwordHasher;
 
-    public AuthService(IUserRepository userRepository, ITokenService tokenService)
+    public AuthService(IUserRepository userRepository, ITokenService tokenService, IPasswordHasher passwordHasher)
     {
         _userRepository = userRepository;
         _tokenService = tokenService;
+        _passwordHasher = passwordHasher;
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
         {
-            return new AuthResponse
-            {
-                Success = false,
-                Message = "Email and password are required."
-            };
+            return Fail("Email and password are required.");
         }
 
-        var user = await _userRepository.GetByEmailAsync(request.Email.Trim().ToLower());
-        if (user == null)
+        var user = await _userRepository.GetByEmailAsync(NormalizeEmail(request.Email));
+
+        // Acelasi mesaj pentru "email inexistent" si "parola gresita": altfel un atacator
+        // ar putea afla ce adrese de email au cont pe site.
+        if (user == null || !_passwordHasher.Verify(request.Password, user.PasswordHash))
         {
-            return new AuthResponse
-            {
-                Success = false,
-                Message = "Invalid email or password."
-            };
+            return Fail("Invalid email or password.");
         }
-
-        bool isPasswordValid = PasswordHasher.VerifyPassword(request.Password, user.PasswordHash);
-        if (!isPasswordValid)
-        {
-            return new AuthResponse
-            {
-                Success = false,
-                Message = "Invalid email or password."
-            };
-        }
-
-        var token = _tokenService.GenerateToken(user);
 
         return new AuthResponse
         {
             Success = true,
             Message = "Authentication successful.",
-            Token = token,
-            User = MapToDto(user)
+            Token = _tokenService.GenerateToken(user),
+            User = DtoMapper.ToDto(user)
         };
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
-        var emailExists = await _userRepository.EmailExistsAsync(request.Email.Trim().ToLower());
-        if (emailExists)
+        var email = NormalizeEmail(request.Email);
+        if (await _userRepository.EmailExistsAsync(email))
         {
-            return new AuthResponse
-            {
-                Success = false,
-                Message = "An account with this email address already exists."
-            };
+            return Fail("An account with this email address already exists.");
         }
-
-        var passwordHash = PasswordHasher.HashPassword(request.Password);
 
         var newUser = new User
         {
             FirstName = request.FirstName.Trim(),
             LastName = request.LastName.Trim(),
-            Email = request.Email.Trim().ToLower(),
-            PhoneNumber = request.PhoneNumber?.Trim(),
-            PasswordHash = passwordHash,
-            Role = (RestaurantCarol.Domain.Enums.UserRole)request.Role,
+            Email = email,
+            PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim(),
+            PasswordHash = _passwordHasher.Hash(request.Password),
+            // Rolul este fixat pe server. Conturile de angajat (bucatar, livrator, manager)
+            // nu se pot crea prin inregistrarea publica.
+            Role = UserRole.Customer,
             LoyaltyPoints = 0
         };
 
-        var newUserId = await _userRepository.CreateUserAsync(newUser);
-        newUser.Id = newUserId;
-
-        var token = _tokenService.GenerateToken(newUser);
+        newUser.Id = await _userRepository.CreateUserAsync(newUser);
 
         return new AuthResponse
         {
             Success = true,
             Message = "Account registered successfully.",
-            Token = token,
-            User = MapToDto(newUser)
+            Token = _tokenService.GenerateToken(newUser),
+            User = DtoMapper.ToDto(newUser)
         };
     }
 
     public async Task<UserDto?> GetUserByIdAsync(int userId)
     {
         var user = await _userRepository.GetByIdAsync(userId);
-        return user == null ? null : MapToDto(user);
+        return user == null ? null : DtoMapper.ToDto(user);
     }
 
-    private static UserDto MapToDto(User user) => new()
-    {
-        Id = user.Id,
-        FirstName = user.FirstName,
-        LastName = user.LastName,
-        Email = user.Email,
-        PhoneNumber = user.PhoneNumber,
-        Role = (RestaurantCarol.Shared.Enums.UserRole)user.Role,
-        LoyaltyPoints = user.LoyaltyPoints
-    };
+    private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+
+    private static AuthResponse Fail(string message) => new() { Success = false, Message = message };
 }

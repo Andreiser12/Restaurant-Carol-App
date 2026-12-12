@@ -1,23 +1,99 @@
 @page "/delivery"
-@attribute [Authorize(Roles = "DeliveryDriver")]
+@attribute [Authorize(Roles = "DeliveryDriver,Manager")]
+@implements IDisposable
+@inject IOrderHttpClient OrderClient
+@inject IJSRuntime JS
 
-<PageTitle>Delivery Hub - Restaurant Carol</PageTitle>
+<PageTitle>Livrari - Restaurant Carol</PageTitle>
 
 <div class="restaurant-background-page">
-    <header class="restaurant-header">
-        <img src="images/carol_logo.png" alt="Logo" class="restaurant-logo" />
-        <div class="restaurant-header-text">
-            <h1>Delivery Station</h1>
-            <p>Ready Orders & Dispatch</p>
-        </div>
-    </header>
+    <PageHeader Title="Livrari" Subtitle="Comenzile plecate catre clienti" />
 
-    <div class="carol-card" style="max-width: 800px;">
-        <h2>🛵 Orders Ready for Delivery</h2>
-        <div class="alert alert-info w-100 text-dark">
-            <strong>Role Verified:</strong> You are logged in as <strong>DeliveryDriver</strong>. Only delivery personnel can view this page.
+    <section class="carol-panel">
+        @if (message is not null)
+        {
+            <div class="@(messageIsError ? "carol-alert-danger" : "carol-alert-success") wide" role="alert">@message</div>
+        }
+
+        <div class="carol-toolbar">
+            <h2>De livrat</h2>
+            <span class="carol-hint">Se actualizeaza automat la 30 de secunde</span>
+            <button type="button" class="btn-table" @onclick="LoadAsync" disabled="@isLoading">Reimprospateaza</button>
         </div>
-        <p style="color: #ffffff;">Prepared orders ready for customer dispatch will be listed here.</p>
-        <a href="/dashboard" class="btn-carol-gold">Return to Dashboard</a>
-    </div>
+
+        @if (orders is null)
+        {
+            <p class="carol-empty">Se incarca livrarile...</p>
+        }
+        else
+        {
+            <OrdersTable Orders="orders" ShowCustomer="true" Caption="Comenzi cu starea „A plecat la client”"
+                         EmptyText="Nu ai nicio comanda de livrat in acest moment.">
+                <Actions Context="order">
+                    <button type="button" class="btn-table btn-table-gold" disabled="@(busyOrderId == order.Id)"
+                            @onclick="() => ConfirmAsync(order)">Confirma livrarea</button>
+                </Actions>
+            </OrdersTable>
+        }
+    </section>
 </div>
+
+@code {
+    private List<OrderDto>? orders;
+    private bool isLoading;
+    private int? busyOrderId;
+    private string? message;
+    private bool messageIsError;
+    private AutoRefresh? autoRefresh;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        autoRefresh = new AutoRefresh(TimeSpan.FromSeconds(30), () => InvokeAsync(async () =>
+        {
+            await LoadAsync();
+            StateHasChanged();
+        }));
+    }
+
+    private async Task LoadAsync()
+    {
+        if (isLoading) return;
+        isLoading = true;
+        try
+        {
+            var result = await OrderClient.GetDeliveryOrdersAsync();
+            if (result.Success) orders = result.Data ?? new();
+            else ShowMessage(result.Error, true);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ConfirmAsync(OrderDto order)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Confirmi ca ai predat comanda {order.Code} clientului {order.CustomerName}?")) return;
+
+        busyOrderId = order.Id;
+        var result = await OrderClient.ConfirmDeliveryAsync(order.Id);
+        busyOrderId = null;
+
+        if (!result.Success)
+        {
+            ShowMessage(result.Error, true);
+            return;
+        }
+        ShowMessage($"Comanda {order.Code} a fost livrata.", false);
+        await LoadAsync();
+    }
+
+    private void ShowMessage(string? text, bool isError)
+    {
+        message = text;
+        messageIsError = isError;
+    }
+
+    public void Dispose() => autoRefresh?.Dispose();
+}

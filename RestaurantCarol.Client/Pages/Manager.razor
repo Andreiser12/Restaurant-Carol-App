@@ -1,23 +1,136 @@
 @page "/manager"
 @attribute [Authorize(Roles = "Manager")]
+@inject IOrderHttpClient OrderClient
+@inject IDishAdminHttpClient DishAdminClient
 
-<PageTitle>Management - Restaurant Carol</PageTitle>
+<PageTitle>Panou manager - Restaurant Carol</PageTitle>
 
 <div class="restaurant-background-page">
-    <header class="restaurant-header">
-        <img src="images/carol_logo.png" alt="Logo" class="restaurant-logo" />
-        <div class="restaurant-header-text">
-            <h1>Executive Management</h1>
-            <p>Administration & Reports</p>
-        </div>
-    </header>
+    <PageHeader Title="Panou manager" Subtitle="Comenzi, meniu si stocuri">
+        <a href="/dishes">Gestionare meniu</a>
+        <a href="/chef">Bucatarie</a>
+        <a href="/delivery">Livrari</a>
+    </PageHeader>
 
-    <div class="carol-card" style="max-width: 800px;">
-        <h2>👔 Manager Administration</h2>
-        <div class="alert alert-info w-100 text-dark">
-            <strong>Role Verified:</strong> You are logged in as <strong>Manager</strong>. You have full access across the entire platform.
+    <section class="carol-panel">
+        @if (message is not null)
+        {
+            <div class="@(messageIsError ? "carol-alert-danger" : "carol-alert-success") wide" role="alert">@message</div>
+        }
+
+        @if (orders is not null)
+        {
+            <div class="stat-grid">
+                <div class="stat-card"><span class="stat-value">@orders.Count(o => !IsFinal(o.Status))</span><span class="stat-label">comenzi active</span></div>
+                <div class="stat-card"><span class="stat-value">@DeliveredToday.Count()</span><span class="stat-label">livrate azi</span></div>
+                <div class="stat-card"><span class="stat-value">@DeliveredToday.Sum(o => o.Total).ToString("0.00")</span><span class="stat-label">lei incasati azi</span></div>
+                <div class="stat-card"><span class="stat-value">@lowStock.Count</span><span class="stat-label">preparate cu stoc redus</span></div>
+            </div>
+        }
+
+        <div class="carol-toolbar">
+            <h2>Comenzi</h2>
+            <label class="carol-check">
+                <input type="checkbox" checked="@activeOnly" @onchange="ToggleActiveOnly" /> Doar comenzile active
+            </label>
+            <button type="button" class="btn-table" @onclick="LoadAsync">Reimprospateaza</button>
         </div>
-        <p style="color: #ffffff;">Dishes catalog, employee accounts, inventory levels, and order histories will be managed from this hub.</p>
-        <a href="/dashboard" class="btn-carol-gold">Return to Dashboard</a>
-    </div>
+
+        @if (orders is null)
+        {
+            <p class="carol-empty">Se incarca comenzile...</p>
+        }
+        else
+        {
+            <OrdersTable Orders="VisibleOrders" ShowCustomer="true"
+                         Caption="@(activeOnly ? "Comenzi active" : "Toate comenzile")"
+                         EmptyText="Nu exista comenzi pentru filtrul ales.">
+                <Actions Context="order">
+                    <OrderStaffActions Order="order" IsManager="true"
+                                       OnChanged="OnOrderChangedAsync" OnError="msg => ShowMessage(msg, true)" />
+                </Actions>
+            </OrdersTable>
+        }
+
+        <h2>Stoc redus</h2>
+        @if (lowStock.Count == 0)
+        {
+            <p class="carol-empty">Toate preparatele au stoc suficient.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="carol-table">
+                    <caption>Preparate care se pot termina curand</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Preparat</th>
+                            <th scope="col">Categorie</th>
+                            <th scope="col" class="num">Stoc (g/ml)</th>
+                            <th scope="col" class="num">Portii ramase</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var dish in lowStock)
+                        {
+                            <tr @key="dish.Id">
+                                <td data-label="Preparat"><a href="/dishes?edit=@dish.Id">@dish.Name</a></td>
+                                <td data-label="Categorie">@dish.CategoryName</td>
+                                <td data-label="Stoc" class="num">@dish.TotalStock</td>
+                                <td data-label="Portii" class="num">@(dish.PortionSize > 0 ? dish.TotalStock / dish.PortionSize : 0)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
 </div>
+
+@code {
+    // Se incarca mereu TOATE comenzile; filtrul "doar active" se aplica in browser.
+    // Asa statisticile "livrate azi" sunt corecte indiferent de filtru.
+    private List<OrderDto>? orders;
+    private List<DishDto> lowStock = new();
+    private bool activeOnly = true;
+    private string? message;
+    private bool messageIsError;
+
+    private IEnumerable<OrderDto> DeliveredToday =>
+        (orders ?? new()).Where(o => o.Status == OrderStatus.Delivered && o.CreatedAt.Date == DateTime.Today);
+
+    private List<OrderDto> VisibleOrders =>
+        (orders ?? new()).Where(o => !activeOnly || !IsFinal(o.Status)).ToList();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var ordersTask = OrderClient.GetAllOrdersAsync(activeOnly: false);
+        var stockTask = DishAdminClient.GetLowStockDishesAsync();
+
+        var ordersResult = await ordersTask;
+        if (ordersResult.Success) orders = ordersResult.Data ?? new();
+        else ShowMessage(ordersResult.Error, true);
+
+        var stockResult = await stockTask;
+        if (stockResult.Success) lowStock = stockResult.Data ?? new();
+    }
+
+    private void ToggleActiveOnly(ChangeEventArgs e) => activeOnly = e.Value is true;
+
+    private async Task OnOrderChangedAsync(string text)
+    {
+        ShowMessage(text, false);
+        await LoadAsync();
+    }
+
+    private void ShowMessage(string? text, bool isError)
+    {
+        message = text;
+        messageIsError = isError;
+    }
+
+    private static bool IsFinal(OrderStatus status) =>
+        status is OrderStatus.Delivered or OrderStatus.Cancelled;
+}

@@ -15,4 +15,8 @@ public class ItemNotFoundException : NotFoundException
         : base($"{itemName} with key '{key}' was not found.")
     {
     }
+
+    public ItemNotFoundException(string message) : base(message)
+    {
+    }
 }

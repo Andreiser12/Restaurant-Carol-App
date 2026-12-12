@@ -1,0 +1,96 @@
+@page "/orders"
+@attribute [Authorize(Roles = "Customer")]
+@inject IOrderHttpClient OrderClient
+@inject IJSRuntime JS
+
+<PageTitle>Comenzile mele - Restaurant Carol</PageTitle>
+
+<div class="restaurant-background-page">
+    <PageHeader Title="Comenzile mele" Subtitle="Istoricul si starea comenzilor tale">
+        <a href="/addresses">Adresele mele</a>
+    </PageHeader>
+
+    <section class="carol-panel">
+        @if (!string.IsNullOrEmpty(Placed))
+        {
+            <div class="carol-alert-success wide" role="status">
+                Comanda <strong>@Placed</strong> a fost trimisa. O poti urmari mai jos.
+            </div>
+        }
+        @if (message is not null)
+        {
+            <div class="@(messageIsError ? "carol-alert-danger" : "carol-alert-success") wide" role="alert">@message</div>
+        }
+
+        <div class="carol-toolbar">
+            <h2>Comenzi</h2>
+            <button type="button" class="btn-table" @onclick="LoadAsync" disabled="@isLoading">Reimprospateaza</button>
+        </div>
+
+        @if (orders is null)
+        {
+            <p class="carol-empty">Se incarca comenzile...</p>
+        }
+        else
+        {
+            <OrdersTable Orders="orders" Caption="Comenzile tale, cele mai noi primele"
+                         EmptyText="Nu ai plasat inca nicio comanda.">
+                <Actions Context="order">
+                    @if (order.Status is OrderStatus.Registered or OrderStatus.Preparing)
+                    {
+                        <button type="button" class="btn-table btn-table-danger" @onclick="() => CancelAsync(order)">Anuleaza</button>
+                    }
+                    else if (order.Status == OrderStatus.Delivered)
+                    {
+                        <small>+@order.LoyaltyPoints puncte</small>
+                    }
+                </Actions>
+            </OrdersTable>
+        }
+
+        <a class="btn-gold-action mt-3" href="/menu">Comanda din nou</a>
+    </section>
+</div>
+
+@code {
+    /// <summary>Codul comenzii abia plasate, trimis de pagina Checkout in adresa URL (?placed=...).</summary>
+    [SupplyParameterFromQuery] public string? Placed { get; set; }
+
+    private List<OrderDto>? orders;
+    private bool isLoading;
+    private string? message;
+    private bool messageIsError;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        var result = await OrderClient.GetMyOrdersAsync();
+        isLoading = false;
+
+        if (result.Success) orders = result.Data ?? new();
+        else ShowMessage(result.Error, isError: true);
+    }
+
+    private async Task CancelAsync(OrderDto order)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Anulezi comanda {order.Code}?")) return;
+
+        var result = await OrderClient.CancelMyOrderAsync(order.Id);
+        if (!result.Success)
+        {
+            ShowMessage(result.Error, isError: true);
+            return;
+        }
+        Placed = null;
+        ShowMessage($"Comanda {order.Code} a fost anulata.", isError: false);
+        await LoadAsync();
+    }
+
+    private void ShowMessage(string? text, bool isError)
+    {
+        message = text;
+        messageIsError = isError;
+    }
+}

@@ -1,0 +1,96 @@
+@*
+    Tabel reutilizabil de comenzi, folosit de paginile client, bucatar, livrator si manager.
+    Fiecare pagina decide ce butoane apar pe rand prin parametrul Actions
+    (un RenderFragment<OrderDto> = o bucata de interfata care primeste comanda curenta).
+*@
+@if (Orders.Count == 0)
+{
+    <p class="carol-empty">@EmptyText</p>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="carol-table">
+            <caption>@Caption</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Cod</th>
+                    <th scope="col">Plasata</th>
+                    @if (ShowCustomer)
+                    {
+                        <th scope="col">Client</th>
+                        <th scope="col">Adresa</th>
+                    }
+                    <th scope="col">Produse</th>
+                    <th scope="col" class="num">Total</th>
+                    <th scope="col">Stare</th>
+                    @if (Actions is not null)
+                    {
+                        <th scope="col">Actiuni</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var order in Orders)
+                {
+                    <tr @key="order.Id">
+                        <td data-label="Cod" class="order-code"><strong>@order.Code</strong></td>
+                        <td data-label="Plasata">
+                            @order.CreatedAt.ToString("dd.MM.yyyy HH:mm")
+                            @if (order.EstimatedDelivery.HasValue && !IsFinal(order.Status))
+                            {
+                                <br /><small class="text-muted-light">estimat @order.EstimatedDelivery.Value.ToString("HH:mm")</small>
+                            }
+                        </td>
+                        @if (ShowCustomer)
+                        {
+                            <td data-label="Client">
+                                @order.CustomerName
+                                @if (!string.IsNullOrEmpty(order.CustomerPhone))
+                                {
+                                    <br /><a href="tel:@order.CustomerPhone">@order.CustomerPhone</a>
+                                }
+                            </td>
+                            <td data-label="Adresa">@order.DeliveryAddress</td>
+                        }
+                        <td data-label="Produse">
+                            <ul class="order-items">
+                                @foreach (var item in order.Items)
+                                {
+                                    <li>@item.Quantity × @item.Name</li>
+                                }
+                            </ul>
+                        </td>
+                        <td data-label="Total" class="num">
+                            <strong>@order.Total.ToString("0.00") lei</strong>
+                            @if (order.Discount > 0)
+                            {
+                                <br /><small class="text-muted-light">reducere @order.Discount.ToString("0.00")</small>
+                            }
+                            @if (order.DeliveryCost > 0)
+                            {
+                                <br /><small class="text-muted-light">transport @order.DeliveryCost.ToString("0.00")</small>
+                            }
+                        </td>
+                        <td data-label="Stare"><OrderStatusBadge Status="order.Status" /></td>
+                        @if (Actions is not null)
+                        {
+                            <td data-label="Actiuni" class="actions">@Actions(order)</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public List<OrderDto> Orders { get; set; } = new();
+    [Parameter] public string Caption { get; set; } = "Comenzi";
+    [Parameter] public string EmptyText { get; set; } = "Nu exista comenzi.";
+    [Parameter] public bool ShowCustomer { get; set; }
+    [Parameter] public RenderFragment<OrderDto>? Actions { get; set; }
+
+    private static bool IsFinal(OrderStatus status) =>
+        status is OrderStatus.Delivered or OrderStatus.Cancelled;
+}

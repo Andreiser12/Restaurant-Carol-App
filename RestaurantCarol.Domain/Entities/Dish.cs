@@ -14,6 +14,7 @@ public class Dish
     public decimal? Proteins { get; set; }
     public decimal? Salt { get; set; }
     public int CategoryId { get; set; }
+    public string CategoryName { get; set; } = string.Empty;
     public string? ImagePath { get; set; }
     public List<int> AllergenIds { get; set; } = new();
     public List<Allergen> Allergens { get; set; } = new();

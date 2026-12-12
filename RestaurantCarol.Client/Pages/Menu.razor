@@ -1,5 +1,8 @@
 @page "/menu"
+@implements IDisposable
 @inject IMenuHttpClient MenuClient
+@inject IAddressHttpClient AddressClient
+@inject IOrderHttpClient OrderClient
 @inject IAuthHttpClient AuthClient
 @inject CartService Cart
 @inject NavigationManager Navigation
@@ -41,6 +44,18 @@
                     <span>Oaspete</span>
                 </div>
             }
+            else if (currentUser.Role != UserRole.Customer)
+            {
+                <!-- Angajatii (bucatar, livrator, manager) nu comanda: API-ul le-ar raspunde 403 -->
+                <div class="wpf-header-panel" @onclick='() => Navigation.NavigateTo("/dashboard")'>
+                    <span class="wpf-panel-title">PANOU ANGAJAT</span>
+                    <span class="wpf-panel-subtitle">Spatiul de lucru</span>
+                </div>
+
+                <div class="wpf-user-pill" @onclick="HandleLogout" title="Deconecteaza-te">
+                    <span>@currentUser.FirstName</span>
+                </div>
+            }
             else
             {
                 <!-- Client Panel (VizibilitatePanouClient) -->
@@ -52,19 +67,19 @@
                 </div>
 
                 <!-- Address Panel -->
-                <div class="wpf-header-panel" @onclick="HandleAddressClick">
+                <div class="wpf-header-panel" @onclick='() => Navigation.NavigateTo("/addresses")' title="@(defaultAddress ?? "Adauga o adresa de livrare")">
                     <span class="wpf-panel-title">ADRESA</span>
-                    <span class="wpf-panel-subtitle">Standard</span>
+                    <span class="wpf-panel-subtitle">@ShortAddress</span>
                 </div>
 
                 <!-- Order Status Panel -->
-                <div class="wpf-header-panel" @onclick="HandleStatusClick">
+                <div class="wpf-header-panel" @onclick='() => Navigation.NavigateTo("/orders")'>
                     <span class="wpf-panel-title">STARE COMANDA</span>
-                    <span class="wpf-panel-subtitle">Fara comenzi active</span>
+                    <span class="wpf-panel-subtitle">@(activeOrder is null ? "Fara comenzi active" : $"{activeOrder.Code}: {activeOrder.Status.ToDisplayText()}")</span>
                 </div>
 
                 <!-- User Profile & Logout -->
-                <div class="wpf-user-pill" @onclick="HandleLogout" title="Click to Sign Out">
+                <div class="wpf-user-pill" @onclick="HandleLogout" title="Deconecteaza-te">
                     <span>@currentUser.FirstName</span>
                 </div>
             }
@@ -305,7 +320,7 @@
                 <div class="d-flex align-items-center justify-content-center gap-3 my-3">
                     <button class="wpf-qty-btn" @onclick="() => { if (orderQuantity > 1) orderQuantity--; }">-</button>
                     <span style="font-size: 22px; font-weight: bold; min-width: 40px; text-align: center; color: white;">@orderQuantity</span>
-                    <button class="wpf-qty-btn" @onclick="() => orderQuantity++">+</button>
+                    <button class="wpf-qty-btn" disabled="@(orderQuantity >= CartService.MaxQuantityPerDish)" @onclick="() => { if (orderQuantity < CartService.MaxQuantityPerDish) orderQuantity++; }">+</button>
                 </div>
 
                 <!-- Add to cart -->
@@ -359,7 +374,13 @@
                         <span style="font-size: 22px; font-weight: bold; color: #D2AF6D;">@Cart.TotalPrice.ToString("0.00") lei</span>
                     </div>
 
-                    @if (currentUser == null)
+                    @if (currentUser != null && currentUser.Role != UserRole.Customer)
+                    {
+                        <div class="alert alert-warning text-dark mt-3 p-2 text-center" style="font-size: 13px;">
+                            Esti autentificat cu un cont de angajat. Comenzile se plaseaza dintr-un cont de client.
+                        </div>
+                    }
+                    else if (currentUser == null)
                     {
                         <div class="alert alert-warning text-dark mt-3 p-2 text-center" style="font-size: 13px;">
                             Navighezi ca <strong>Oaspete</strong>. Te rugam sa te autentifici pentru a plasa comanda.
@@ -370,8 +391,8 @@
                     }
                     else
                     {
-                        <button class="wpf-btn-gold-full mt-2" @onclick="HandleCheckout">
-                            Plaseaza Comanda
+                        <button class="wpf-btn-gold-full mt-2" @onclick='() => Navigation.NavigateTo("/checkout")'>
+                            Continua spre finalizare
                         </button>
                     }
                 }
@@ -869,6 +890,15 @@
     private int orderQuantity = 1;
     private bool showCartModal = false;
 
+    // datele din antet pentru client: adresa implicita si ultima comanda nefinalizata
+    private string? defaultAddress;
+    private OrderDto? activeOrder;
+
+    private string ShortAddress =>
+        defaultAddress is null ? "Adauga adresa"
+        : defaultAddress.Length <= 24 ? defaultAddress
+        : defaultAddress[..24] + "…";
+
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
     protected override async Task OnInitializedAsync()
@@ -877,6 +907,28 @@
         currentUser = await AuthClient.GetCurrentUserAsync();
 
         await LoadData();
+
+        if (currentUser?.Role == UserRole.Customer)
+        {
+            await LoadCustomerHeaderAsync();
+        }
+    }
+
+    private async Task LoadCustomerHeaderAsync()
+    {
+        var addresses = await AddressClient.GetMyAddressesAsync();
+        if (addresses.Success && addresses.Data is not null)
+        {
+            defaultAddress = addresses.Data.FirstOrDefault(a => a.IsDefault)?.Text;
+        }
+
+        var orders = await OrderClient.GetMyOrdersAsync();
+        if (orders.Success && orders.Data is not null)
+        {
+            // lista vine ordonata de la cea mai noua; prima nefinalizata este cea urmarita
+            activeOrder = orders.Data.FirstOrDefault(o =>
+                o.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled));
+        }
     }
 
     private async Task LoadData()
@@ -989,21 +1041,6 @@
             Cart.AddToCart(selectedDish, orderQuantity);
             CloseDishDetails();
         }
-    }
-
-    private async Task HandleCheckout()
-    {
-        await JS.InvokeVoidAsync("alert", $"Plasarea comenzii va fi finalizata in pasul urmator! Total: {Cart.TotalPrice:0.00} lei");
-    }
-
-    private async Task HandleAddressClick()
-    {
-        await JS.InvokeVoidAsync("alert", "Selectia adresei de livrare va fi disponibila la finalizarea comenzii.");
-    }
-
-    private async Task HandleStatusClick()
-    {
-        await JS.InvokeVoidAsync("alert", "Nu exista comenzi in desfasurare.");
     }
 
     private async Task HandleLogout()

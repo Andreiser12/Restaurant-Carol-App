@@ -1,0 +1,5 @@
+<span class="status-badge status-@Status.ToString().ToLowerInvariant()">@Status.ToDisplayText()</span>
+
+@code {
+    [Parameter] public OrderStatus Status { get; set; }
+}

@@ -4,6 +4,9 @@ namespace RestaurantCarol.Client.Services;
 
 public class CartService
 {
+    /// <summary>Aceeasi limita ca validarea de pe server (OrderItemRequest.Quantity: 1-50).</summary>
+    public const int MaxQuantityPerDish = 50;
+
     private readonly List<CartItemDto> _items = new();
 
     public IReadOnlyList<CartItemDto> Items => _items.AsReadOnly();
@@ -21,7 +24,7 @@ public class CartService
         var existing = _items.FirstOrDefault(i => i.DishId == dish.Id);
         if (existing != null)
         {
-            existing.Quantity += quantity;
+            existing.Quantity = Math.Min(existing.Quantity + quantity, MaxQuantityPerDish);
         }
         else
         {
@@ -30,7 +33,7 @@ public class CartService
                 DishId = dish.Id,
                 Name = dish.Name,
                 Price = dish.Price,
-                Quantity = quantity,
+                Quantity = Math.Min(quantity, MaxQuantityPerDish),
                 ImagePath = dish.ImagePath
             });
         }
@@ -49,7 +52,7 @@ public class CartService
             }
             else
             {
-                existing.Quantity = newQuantity;
+                existing.Quantity = Math.Min(newQuantity, MaxQuantityPerDish);
             }
             NotifyStateChanged();
         }

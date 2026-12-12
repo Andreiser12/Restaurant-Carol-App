@@ -6,16 +6,16 @@ using RestaurantCarol.API.Services;
 using RestaurantCarol.Domain.Interfaces;
 using RestaurantCarol.Gateway.Payment;
 using RestaurantCarol.Gateway.Repositories;
-using RestaurantCarol.Infrastructure.Services;
+using RestaurantCarol.Infrastructure;
+using RestaurantCarol.Infrastructure.ExceptionHandling;
 using RestaurantCarol.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
-// Swagger with JWT Support
+// Swagger cu suport pentru JWT (butonul "Authorize" din pagina Swagger)
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo
@@ -40,33 +40,42 @@ builder.Services.AddSwaggerGen(c =>
         {
             new OpenApiSecurityScheme
             {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.SecurityScheme,
-                    Id = "Bearer"
-                }
+                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
             },
             Array.Empty<string>()
         }
     });
 });
 
-// 6-Layer Architecture Services Registration
-// 1. Persistence Layer (DbContext)
+// ---------------------------------------------------------------------------
+// Inregistrarea serviciilor (Dependency Injection), pe straturi.
+//   Singleton = o singura instanta pentru toata aplicatia
+//   Scoped    = o instanta noua pentru fiecare cerere HTTP
+// ---------------------------------------------------------------------------
+
+// 1. Persistence: doar retine connection string-ul, deci poate fi Singleton.
 builder.Services.AddSingleton<RestaurantCarolDbContext>();
 
-// 2. Gateway Layer (Repositories inheriting from BaseRepository + External Gateways)
+// 2. Gateway: repository-uri (acces la date) + servicii externe
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IMenuRepository, MenuRepository>();
+builder.Services.AddScoped<IAddressRepository, AddressRepository>();
+builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
 
-// 3. Infrastructure Layer
-builder.Services.AddScoped<ITokenService, TokenService>();
+// 3. Infrastructure: token JWT, hash parole
+builder.Services.AddInfrastructureServices();
 
-// 4. API Layer Application Services
+// 4. API: servicii cu regulile aplicatiei
+var orderSettings = builder.Configuration.GetSection(OrderSettings.SectionName).Get<OrderSettings>() ?? new OrderSettings();
+builder.Services.AddSingleton(orderSettings);
+builder.Services.AddSingleton<OrderPricingCalculator>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<DishService>();
+builder.Services.AddScoped<AddressService>();
+builder.Services.AddScoped<OrderService>();
 
-// CORS Policy
+// CORS: browserul permite site-ului Blazor (alt port = alta "origine") sa apeleze API-ul
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowBlazorClient", policy =>
@@ -77,10 +86,17 @@ builder.Services.AddCors(options =>
     });
 });
 
-// JWT Authentication
+// ---------------------------------------------------------------------------
+// Autentificare JWT
+// ---------------------------------------------------------------------------
 var jwtSettings = builder.Configuration.GetSection("Jwt");
 var secretKey = jwtSettings["Key"]
-    ?? throw new InvalidOperationException("JWT Key is missing from configuration.");
+    ?? throw new InvalidOperationException(
+        "JWT Key is missing. Set 'Jwt:Key' in appsettings.Development.json or the 'Jwt__Key' environment variable.");
+
+// HMAC-SHA256 are nevoie de o cheie de minim 256 de biti (32 de octeti).
+if (Encoding.UTF8.GetByteCount(secretKey) < 32)
+    throw new InvalidOperationException("JWT Key must be at least 32 bytes long.");
 
 builder.Services.AddAuthentication(options =>
 {
@@ -89,8 +105,7 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
-    options.RequireHttpsMetadata = false;
-    options.SaveToken = true;
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuerSigningKey = true,
@@ -99,6 +114,7 @@ builder.Services.AddAuthentication(options =>
         ValidIssuer = jwtSettings["Issuer"],
         ValidateAudience = true,
         ValidAudience = jwtSettings["Audience"],
+        ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
     };
 });
@@ -107,7 +123,11 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// ---------------------------------------------------------------------------
+// Pipeline-ul HTTP: ordinea conteaza, fiecare cerere trece prin verigi in ordine.
+// ---------------------------------------------------------------------------
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -119,8 +139,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("AllowBlazorClient");
 
-app.UseAuthentication();
-app.UseAuthorization();
+app.UseAuthentication(); // cine esti? (citeste si verifica tokenul)
+app.UseAuthorization();  // ai voie? (verifica [Authorize] si rolurile)
 
 app.MapControllers();
 

@@ -1,23 +1,112 @@
 @page "/chef"
-@attribute [Authorize(Roles = "Chef")]
+@attribute [Authorize(Roles = "Chef,Manager")]
+@implements IDisposable
+@inject IOrderHttpClient OrderClient
+@inject IDishAdminHttpClient DishAdminClient
 
-<PageTitle>Chef Workspace - Restaurant Carol</PageTitle>
+<PageTitle>Bucatarie - Restaurant Carol</PageTitle>
 
 <div class="restaurant-background-page">
-    <header class="restaurant-header">
-        <img src="images/carol_logo.png" alt="Logo" class="restaurant-logo" />
-        <div class="restaurant-header-text">
-            <h1>Kitchen Workspace</h1>
-            <p>Order Preparation & Cooking Station</p>
-        </div>
-    </header>
+    <PageHeader Title="Bucatarie" Subtitle="Comenzile care trebuie pregatite">
+        <a href="/dishes">Gestionare meniu</a>
+        @if (isManager)
+        {
+            <a href="/manager">Panou manager</a>
+        }
+    </PageHeader>
 
-    <div class="carol-card" style="max-width: 800px;">
-        <h2>👨‍🍳 Active Kitchen Orders</h2>
-        <div class="alert alert-info w-100 text-dark">
-            <strong>Role Verified:</strong> You are logged in as <strong>Chef</strong>. Only authenticated kitchen personnel can view this page.
+    <section class="carol-panel">
+        @if (message is not null)
+        {
+            <div class="@(messageIsError ? "carol-alert-danger" : "carol-alert-success") wide" role="alert">@message</div>
+        }
+
+        @if (lowStock.Count > 0)
+        {
+            <div class="carol-alert-warning wide" role="status">
+                <strong>Stoc redus:</strong> @string.Join(", ", lowStock.Select(d => $"{d.Name} ({d.TotalStock} g)"))
+                — <a href="/dishes">actualizeaza stocul</a>
+            </div>
+        }
+
+        <div class="carol-toolbar">
+            <h2>Comenzi active</h2>
+            <span class="carol-hint">Se actualizeaza automat la 30 de secunde</span>
+            <button type="button" class="btn-table" @onclick="LoadAsync" disabled="@isLoading">Reimprospateaza</button>
         </div>
-        <p style="color: #ffffff;">Incoming client orders waiting to be prepared will appear here in the next milestone.</p>
-        <a href="/dashboard" class="btn-carol-gold">Return to Dashboard</a>
-    </div>
+
+        @if (orders is null)
+        {
+            <p class="carol-empty">Se incarca comenzile...</p>
+        }
+        else
+        {
+            <OrdersTable Orders="orders" ShowCustomer="true" Caption="Comenzi inregistrate, in pregatire si plecate"
+                         EmptyText="Nu exista comenzi active. Comenzile noi apar aici automat.">
+                <Actions Context="order">
+                    <OrderStaffActions Order="order" IsManager="isManager"
+                                       OnChanged="OnOrderChangedAsync" OnError="msg => ShowMessage(msg, true)" />
+                </Actions>
+            </OrdersTable>
+        }
+    </section>
 </div>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private List<OrderDto>? orders;
+    private List<DishDto> lowStock = new();
+    private bool isManager;
+    private bool isLoading;
+    private string? message;
+    private bool messageIsError;
+    private AutoRefresh? autoRefresh;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isManager = (await AuthState).User.IsInRole("Manager");
+        await LoadAsync();
+        autoRefresh = new AutoRefresh(TimeSpan.FromSeconds(30), () => InvokeAsync(async () =>
+        {
+            await LoadAsync();
+            StateHasChanged();
+        }));
+    }
+
+    private async Task LoadAsync()
+    {
+        if (isLoading) return;   // nu pornim o a doua incarcare peste una in curs
+        isLoading = true;
+        try
+        {
+            var ordersTask = OrderClient.GetAllOrdersAsync(activeOnly: true);
+            var stockTask = DishAdminClient.GetLowStockDishesAsync();
+
+            var ordersResult = await ordersTask;
+            if (ordersResult.Success) orders = ordersResult.Data ?? new();
+            else ShowMessage(ordersResult.Error, true);
+
+            var stockResult = await stockTask;
+            if (stockResult.Success) lowStock = stockResult.Data ?? new();
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task OnOrderChangedAsync(string text)
+    {
+        ShowMessage(text, false);
+        await LoadAsync();
+    }
+
+    private void ShowMessage(string? text, bool isError)
+    {
+        message = text;
+        messageIsError = isError;
+    }
+
+    public void Dispose() => autoRefresh?.Dispose();
+}

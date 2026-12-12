@@ -16,6 +16,9 @@ builder.Services.AddAuthorizationCore();
 builder.Services.AddScoped<AuthenticationStateProvider, CustomAuthStateProvider>();
 builder.Services.AddScoped<IAuthHttpClient, AuthHttpClient>();
 builder.Services.AddScoped<IMenuHttpClient, MenuHttpClient>();
+builder.Services.AddScoped<IOrderHttpClient, OrderHttpClient>();
+builder.Services.AddScoped<IAddressHttpClient, AddressHttpClient>();
+builder.Services.AddScoped<IDishAdminHttpClient, DishAdminHttpClient>();
 builder.Services.AddScoped<CartService>();
 
 await builder.Build().RunAsync();

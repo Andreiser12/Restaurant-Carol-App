@@ -1,8 +1,12 @@
 using System.ComponentModel.DataAnnotations;
-using RestaurantCarol.Shared.Enums;
 
 namespace RestaurantCarol.Shared.DTOs.Auth;
 
+/// <summary>
+/// Datele trimise la inregistrare. Intentionat NU contine rolul: orice cont creat
+/// prin inregistrare este de client. Daca rolul ar veni de la client, oricine ar
+/// putea trimite (din Postman/Swagger) "role": 3 si ar deveni Manager.
+/// </summary>
 public class RegisterRequest
 {
     [Required(ErrorMessage = "First name is required.")]
@@ -15,14 +19,14 @@ public class RegisterRequest
 
     [Required(ErrorMessage = "Email is required.")]
     [EmailAddress(ErrorMessage = "Invalid email format.")]
+    [StringLength(200, ErrorMessage = "Email cannot exceed 200 characters.")]
     public string Email { get; set; } = string.Empty;
 
     [Phone(ErrorMessage = "Invalid phone number format.")]
+    [StringLength(20, ErrorMessage = "Phone number cannot exceed 20 characters.")]
     public string? PhoneNumber { get; set; }
 
     [Required(ErrorMessage = "Password is required.")]
-    [MinLength(6, ErrorMessage = "Password must be at least 6 characters long.")]
+    [StringLength(72, MinimumLength = 8, ErrorMessage = "Password must have between 8 and 72 characters.")]
     public string Password { get; set; } = string.Empty;
-
-    public UserRole Role { get; set; } = UserRole.Customer;
 }

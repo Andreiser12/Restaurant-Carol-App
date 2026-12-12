@@ -828,3 +828,445 @@ html, body {
     min-width: 40px;
     text-align: center;
 }
+
+/* ====================================================
+   PAGINI INTERNE: panou, tabele, formulare, stari
+   ==================================================== */
+.carol-page-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 20px;
+    margin: -10px 0 18px 0;
+}
+
+.carol-page-nav a {
+    color: var(--carol-dark);
+    background: rgba(255, 255, 255, 0.85);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.carol-page-nav a:hover,
+.carol-page-nav a:focus-visible {
+    background: var(--carol-gold);
+}
+
+.carol-panel {
+    background-color: var(--carol-dark-card);
+    width: 100%;
+    max-width: 1150px;
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    padding: 28px 32px;
+    color: #f1f1f1;
+}
+
+.carol-panel h2 {
+    color: var(--carol-gold);
+    font-size: 1.45rem;
+    font-weight: 500;
+    margin: 24px 0 14px 0;
+}
+
+.carol-panel h2:first-child,
+.carol-toolbar h2 {
+    margin-top: 0;
+}
+
+.carol-panel .wide,
+.carol-panel .carol-alert-danger,
+.carol-panel .carol-alert-success {
+    max-width: none;
+    text-align: left;
+}
+
+.carol-alert-warning {
+    background-color: rgba(255, 193, 7, 0.92);
+    color: #2a2a2a;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 16px;
+}
+
+.carol-alert-warning a {
+    color: #2a2a2a;
+    font-weight: 600;
+}
+
+.carol-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    margin: 24px 0 14px 0;
+}
+
+.carol-toolbar h2 {
+    margin: 0;
+    margin-right: auto;
+}
+
+.toolbar-input {
+    max-width: 320px;
+}
+
+.carol-empty {
+    color: #bbbbbb;
+    font-style: italic;
+    margin: 12px 0;
+}
+
+.carol-hint {
+    color: #bbbbbb;
+    font-size: 0.85rem;
+}
+
+.text-muted-light { color: #bbbbbb; }
+.text-warning-light { color: #ffd166; }
+
+/* ---------- Tabele ---------- */
+.table-wrap {
+    width: 100%;
+    overflow-x: auto;            /* pe ecrane inguste tabelul se deruleaza, nu iese din pagina */
+    -webkit-overflow-scrolling: touch;
+}
+
+.carol-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+    color: #f1f1f1;
+}
+
+.carol-table caption {
+    caption-side: top;
+    color: #bbbbbb;
+    font-size: 0.85rem;
+    padding: 0 0 8px 0;
+}
+
+.carol-table th,
+.carol-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(210, 175, 109, 0.25);
+    vertical-align: top;
+    text-align: left;
+}
+
+.carol-table thead th {
+    color: var(--carol-gold);
+    font-weight: 600;
+    border-bottom: 2px solid var(--carol-gold);
+    white-space: nowrap;
+}
+
+.carol-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.carol-table .num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.carol-table .actions {
+    white-space: nowrap;
+}
+
+.carol-table .row-selected { background: rgba(210, 175, 109, 0.18); }
+.carol-table .row-warning  { background: rgba(255, 193, 7, 0.10); }
+
+.summary-table {
+    max-width: 460px;
+}
+
+.summary-table th { font-weight: 400; }
+
+.summary-table .total-row th,
+.summary-table .total-row td {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--carol-gold);
+}
+
+.profile-table th {
+    color: var(--carol-gold);
+    font-weight: 500;
+    width: 40%;
+}
+
+.order-items {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.cell-with-thumb {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.qty-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.qty-stepper span {
+    min-width: 22px;
+    text-align: center;
+    font-weight: 700;
+}
+
+/* ---------- Butoane mici din tabele ---------- */
+.btn-table {
+    background: #4a4546;
+    color: #ffffff;
+    border: 1px solid rgba(210, 175, 109, 0.5);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+    margin: 2px 4px 2px 0;
+    min-height: 34px;
+}
+
+.btn-table:hover:not(:disabled) { background: #5a5455; }
+.btn-table:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-table-gold {
+    background: var(--carol-gold);
+    color: var(--carol-dark);
+    border-color: var(--carol-gold);
+    font-weight: 600;
+}
+
+.btn-table-gold:hover:not(:disabled) { background: var(--carol-gold-hover); }
+
+.btn-table-danger {
+    background: transparent;
+    color: #ff8a8a;
+    border-color: #ff8a8a;
+}
+
+.btn-table-danger:hover:not(:disabled) { background: rgba(255, 138, 138, 0.15); }
+
+.btn-carol-dark {
+    background-color: #633333;
+    color: #ffffff;
+}
+
+button.btn-gold-action,
+button.btn-dark-action {
+    border: none;
+    cursor: pointer;
+}
+
+button.btn-gold-action:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.btn-carol-gold:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* ---------- Stari comanda ---------- */
+.status-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.status-registered     { background: #d9e7ff; color: #1d3c78; }
+.status-preparing      { background: #fff0c2; color: #7a5600; }
+.status-outfordelivery { background: #ffe0cc; color: #8a3b00; }
+.status-delivered      { background: #d4f5dc; color: #1e6b33; }
+.status-cancelled      { background: #f3d6d6; color: #8a1f1f; }
+
+/* ---------- Statistici manager ---------- */
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 8px;
+}
+
+.stat-card {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(210, 175, 109, 0.35);
+    border-radius: 8px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+}
+
+.stat-value {
+    font-size: 1.7rem;
+    font-weight: 700;
+    color: var(--carol-gold);
+}
+
+.stat-label { color: #cccccc; font-size: 0.9rem; }
+
+/* ---------- Formulare ---------- */
+.carol-form .carol-form-group,
+.inline-form .carol-form-group {
+    max-width: none;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0 20px;
+}
+
+.form-grid.compact {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.carol-textarea {
+    height: auto;
+    min-height: 80px;
+    resize: vertical;
+}
+
+.carol-fieldset {
+    border: 1px solid rgba(210, 175, 109, 0.35);
+    border-radius: 8px;
+    padding: 12px 16px 4px 16px;
+    margin-bottom: 16px;
+}
+
+.carol-fieldset legend {
+    float: none;
+    width: auto;
+    font-size: 1rem;
+    color: var(--carol-gold);
+    padding: 0 6px;
+    margin: 0;
+}
+
+.allergen-checks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 6px 16px;
+    padding-bottom: 10px;
+}
+
+.carol-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    margin-bottom: 10px;
+}
+
+.carol-check input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--carol-gold);
+}
+
+.form-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.inline-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0 12px;
+}
+
+.inline-form .carol-form-group {
+    flex: 1 1 320px;
+}
+
+.inline-form button {
+    margin-top: 28px;
+}
+
+.validation-message {
+    color: #ff9b9b;
+    font-size: 0.85rem;
+    margin-top: 4px;
+}
+
+.carol-input.invalid { border-color: #ff6b6b; }
+
+.gold-divider {
+    border-color: var(--carol-gold);
+    width: 100%;
+    margin: 20px 0;
+}
+
+.section-title {
+    color: var(--carol-gold);
+    font-size: 1.4rem;
+}
+
+/* ---------- Telefon: tabelul devine o lista de "carduri" ---------- */
+@media (max-width: 720px) {
+    .carol-panel { padding: 20px 16px; }
+
+    .carol-table thead { display: none; }
+
+    .carol-table tr {
+        display: block;
+        border: 1px solid rgba(210, 175, 109, 0.3);
+        border-radius: 8px;
+        margin-bottom: 12px;
+        padding: 6px 0;
+    }
+
+    .carol-table td {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        border-bottom: none;
+        padding: 6px 12px;
+        text-align: right;
+    }
+
+    .carol-table td[data-label]::before {
+        content: attr(data-label);   /* numele coloanei, luat din atributul data-label */
+        color: var(--carol-gold);
+        font-weight: 600;
+        text-align: left;
+    }
+
+    .carol-table .num { white-space: normal; }
+    .carol-table .actions { white-space: normal; justify-content: flex-end; flex-wrap: wrap; }
+
+    .summary-table tr, .profile-table tr { display: table-row; border: none; }
+    .summary-table th, .summary-table td, .profile-table th, .profile-table td { display: table-cell; }
+}
+
+/* Linkurile din tabele (telefon, preparat): aurii, nu albastrul implicit greu de citit pe fundal inchis */
+.carol-table a {
+    color: var(--carol-gold);
+    text-underline-offset: 2px;
+}
+
+.carol-table a:hover { color: #ffffff; }
+
+/* Codul comenzii ramane pe un singur rand */
+.order-code { white-space: nowrap; }

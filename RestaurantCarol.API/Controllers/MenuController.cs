@@ -1,8 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using RestaurantCarol.Domain.Entities;
-using RestaurantCarol.Domain.Enums;
+using RestaurantCarol.API.Authorization;
+using RestaurantCarol.API.Mapping;
+using RestaurantCarol.API.Services;
 using RestaurantCarol.Domain.Interfaces;
 using RestaurantCarol.Shared.DTOs.Menu;
+using SharedEnums = RestaurantCarol.Shared.Enums;
 
 namespace RestaurantCarol.API.Controllers;
 
@@ -11,26 +14,24 @@ namespace RestaurantCarol.API.Controllers;
 public class MenuController : ControllerBase
 {
     private readonly IMenuRepository _menuRepository;
+    private readonly DishService _dishService;
+    private readonly OrderSettings _orderSettings;
 
-    public MenuController(IMenuRepository menuRepository)
+    public MenuController(IMenuRepository menuRepository, DishService dishService, OrderSettings orderSettings)
     {
         _menuRepository = menuRepository;
+        _dishService = dishService;
+        _orderSettings = orderSettings;
     }
 
-    [HttpGet("categories")]
-    public async Task<ActionResult<List<CategoryDto>>> GetCategories([FromQuery] RestaurantCarol.Shared.Enums.CategoryType? type = null)
-    {
-        var domainType = type.HasValue ? (RestaurantCarol.Domain.Enums.CategoryType?)type.Value : null;
-        var categories = await _menuRepository.GetCategoriesAsync(domainType);
-        var dtos = categories.Select(c => new CategoryDto
-        {
-            Id = c.Id,
-            Name = c.Name,
-            Type = (RestaurantCarol.Shared.Enums.CategoryType)c.Type,
-            ImagePath = c.ImagePath
-        }).ToList();
+    // ---------------------------------------------------------------- public (oricine, si oaspeti)
 
-        return Ok(dtos);
+    [HttpGet("categories")]
+    public async Task<ActionResult<List<CategoryDto>>> GetCategories([FromQuery] SharedEnums.CategoryType? type = null)
+    {
+        var domainType = type.HasValue ? DtoMapper.ToDomain(type.Value) : (Domain.Enums.CategoryType?)null;
+        var categories = await _menuRepository.GetCategoriesAsync(domainType);
+        return Ok(categories.Select(DtoMapper.ToDto).ToList());
     }
 
     [HttpGet("dishes")]
@@ -50,16 +51,15 @@ public class MenuController : ControllerBase
         }
 
         var dishes = await _menuRepository.GetDishesAsync(categoryId, search, excludedIds);
-        var dtos = dishes.Select(MapDishDto).ToList();
-        return Ok(dtos);
+        return Ok(dishes.Select(DtoMapper.ToDto).ToList());
     }
 
     [HttpGet("dishes/popular")]
     public async Task<ActionResult<List<DishDto>>> GetPopularDishes([FromQuery] int top = 3)
     {
+        top = Math.Clamp(top, 1, 20);
         var dishes = await _menuRepository.GetPopularDishesAsync(top);
-        var dtos = dishes.Select(MapDishDto).ToList();
-        return Ok(dtos);
+        return Ok(dishes.Select(DtoMapper.ToDto).ToList());
     }
 
     [HttpGet("dishes/{id:int}")]
@@ -67,40 +67,49 @@ public class MenuController : ControllerBase
     {
         var dish = await _menuRepository.GetDishByIdAsync(id);
         if (dish == null)
-        {
-            return NotFound(new { message = $"Dish with id {id} was not found." });
-        }
-        return Ok(MapDishDto(dish));
+            return NotFound(new { message = "Preparatul nu exista." });
+        return Ok(DtoMapper.ToDto(dish));
     }
 
     [HttpGet("allergens")]
     public async Task<ActionResult<List<AllergenDto>>> GetAllergens()
     {
         var allergens = await _menuRepository.GetAllergensAsync();
-        var dtos = allergens.Select(a => new AllergenDto
-        {
-            Id = a.Id,
-            Name = a.Name
-        }).ToList();
-        return Ok(dtos);
+        return Ok(allergens.Select(DtoMapper.ToDto).ToList());
     }
 
-    private static DishDto MapDishDto(Dish d) => new()
+    // ---------------------------------------------------------------- administrare (bucatar, manager)
+
+    [HttpPost("dishes")]
+    [Authorize(Roles = Roles.Kitchen)]
+    public async Task<ActionResult<DishDto>> AddDish([FromBody] DishUpsertRequest request)
     {
-        Id = d.Id,
-        Name = d.Name,
-        Price = d.Price,
-        PortionSize = d.PortionSize,
-        TotalStock = d.TotalStock,
-        Description = d.Description,
-        Calories = d.Calories,
-        Fats = d.Fats,
-        Carbohydrates = d.Carbohydrates,
-        Proteins = d.Proteins,
-        Salt = d.Salt,
-        CategoryId = d.CategoryId,
-        ImagePath = d.ImagePath,
-        AllergenIds = d.AllergenIds,
-        Allergens = d.Allergens.Select(a => new AllergenDto { Id = a.Id, Name = a.Name }).ToList()
-    };
+        // [ApiController] verifica automat atributele de validare din DishUpsertRequest
+        // si raspunde cu 400 daca datele nu sunt valide, inainte sa se ajunga aici.
+        var dish = await _dishService.AddAsync(request);
+        return CreatedAtAction(nameof(GetDishById), new { id = dish.Id }, dish);
+    }
+
+    [HttpPut("dishes/{id:int}")]
+    [Authorize(Roles = Roles.Kitchen)]
+    public async Task<ActionResult<DishDto>> UpdateDish(int id, [FromBody] DishUpsertRequest request)
+    {
+        return Ok(await _dishService.UpdateAsync(id, request));
+    }
+
+    [HttpDelete("dishes/{id:int}")]
+    [Authorize(Roles = Roles.Kitchen)]
+    public async Task<IActionResult> DeleteDish(int id)
+    {
+        await _dishService.DeleteAsync(id);
+        return NoContent();
+    }
+
+    [HttpGet("dishes/low-stock")]
+    [Authorize(Roles = Roles.Kitchen)]
+    public async Task<ActionResult<List<DishDto>>> GetLowStock([FromQuery] int? threshold = null)
+    {
+        var dishes = await _menuRepository.GetLowStockDishesAsync(threshold ?? _orderSettings.LowStockThreshold);
+        return Ok(dishes.Select(DtoMapper.ToDto).ToList());
+    }
 }

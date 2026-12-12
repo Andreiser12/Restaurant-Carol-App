@@ -1,26 +1,33 @@
+using RestaurantCarol.Domain.Interfaces;
+
 namespace RestaurantCarol.Infrastructure.Security;
 
-public class PasswordHasher
+/// <summary>
+/// Parolele se salveaza doar ca hash BCrypt. BCrypt adauga automat un "salt"
+/// (valoare aleatoare) si este intentionat lent (factor de cost 11 = 2^11 iteratii),
+/// ca o parola furata din baza de date sa nu poata fi ghicita rapid prin forta bruta.
+/// </summary>
+public class PasswordHasher : IPasswordHasher
 {
-    public static string HashPassword(string password) =>
-        BCrypt.Net.BCrypt.HashPassword(password);
+    private const int WorkFactor = 11;
 
-    public static bool VerifyPassword(string password, string hash)
+    public string Hash(string password) =>
+        BCrypt.Net.BCrypt.HashPassword(password, WorkFactor);
+
+    public bool Verify(string password, string hash)
     {
-        if (string.IsNullOrEmpty(hash)) return false;
-
-        if (hash.StartsWith("PLAINTEXT_"))
-        {
-            return hash.Substring("PLAINTEXT_".Length) == password;
-        }
+        if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(hash))
+            return false;
 
         try
         {
             return BCrypt.Net.BCrypt.Verify(password, hash);
         }
-        catch
+        catch (BCrypt.Net.SaltParseException)
         {
-            return hash == password;
+            // Valoarea din baza de date nu este un hash BCrypt valid
+            // (de exemplu o parola veche salvata in clar) => autentificarea esueaza.
+            return false;
         }
     }
 }

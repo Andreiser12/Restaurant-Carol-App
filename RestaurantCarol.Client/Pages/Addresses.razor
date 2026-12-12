@@ -1,0 +1,169 @@
+@page "/addresses"
+@attribute [Authorize(Roles = "Customer")]
+@inject IAddressHttpClient AddressClient
+@inject IJSRuntime JS
+
+<PageTitle>Adresele mele - Restaurant Carol</PageTitle>
+
+<div class="restaurant-background-page">
+    <PageHeader Title="Adresele mele" Subtitle="Unde iti livram comenzile">
+        <a href="/orders">Comenzile mele</a>
+    </PageHeader>
+
+    <section class="carol-panel">
+        @if (message is not null)
+        {
+            <div class="@(messageIsError ? "carol-alert-danger" : "carol-alert-success") wide" role="alert">@message</div>
+        }
+
+        <h2>Adrese salvate</h2>
+        @if (addresses is null)
+        {
+            <p class="carol-empty">Se incarca adresele...</p>
+        }
+        else if (addresses.Count == 0)
+        {
+            <p class="carol-empty">Nu ai nicio adresa salvata. Adaug-o pe prima folosind formularul de mai jos.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="carol-table">
+                    <caption>Adresa implicita este aleasa automat la comanda</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Adresa</th>
+                            <th scope="col">Implicita</th>
+                            <th scope="col">Actiuni</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var address in addresses)
+                        {
+                            <tr @key="address.Id" class="@(editingId == address.Id ? "row-selected" : "")">
+                                <td data-label="Adresa">@address.Text</td>
+                                <td data-label="Implicita">
+                                    @if (address.IsDefault)
+                                    {
+                                        <span class="status-badge status-delivered">Implicita</span>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn-table" @onclick="() => SetDefaultAsync(address)">Fa implicita</button>
+                                    }
+                                </td>
+                                <td data-label="Actiuni" class="actions">
+                                    <button type="button" class="btn-table" @onclick="() => StartEdit(address)">Editeaza</button>
+                                    <button type="button" class="btn-table btn-table-danger" @onclick="() => DeleteAsync(address)">Sterge</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <h2>@(editingId is null ? "Adauga o adresa" : "Modifica adresa")</h2>
+        <EditForm Model="form" OnValidSubmit="SaveAsync" class="carol-form">
+            <DataAnnotationsValidator />
+            <div class="carol-form-group wide">
+                <label class="carol-form-label" for="address-text">Adresa completa</label>
+                <InputTextAreaLive id="address-text" class="carol-input carol-textarea" @bind-Value="form.Text"
+                               placeholder="Strada, numar, bloc, scara, apartament, oras" />
+                <ValidationMessage For="() => form.Text" />
+            </div>
+            <label class="carol-check">
+                <InputCheckbox @bind-Value="form.IsDefault" /> Foloseste ca adresa implicita
+            </label>
+            <div class="form-buttons">
+                <button type="submit" class="btn-gold-action" disabled="@isSaving">@(editingId is null ? "Adauga adresa" : "Salveaza modificarile")</button>
+                @if (editingId is not null)
+                {
+                    <button type="button" class="btn-dark-action" @onclick="CancelEdit">Renunta</button>
+                }
+            </div>
+        </EditForm>
+    </section>
+</div>
+
+@code {
+    private List<AddressDto>? addresses;
+    private AddressRequest form = new();
+    private int? editingId;
+    private bool isSaving;
+    private string? message;
+    private bool messageIsError;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var result = await AddressClient.GetMyAddressesAsync();
+        if (result.Success) addresses = result.Data ?? new();
+        else ShowMessage(result.Error, true);
+    }
+
+    private void StartEdit(AddressDto address)
+    {
+        editingId = address.Id;
+        form = new AddressRequest { Text = address.Text, IsDefault = address.IsDefault };
+        message = null;
+    }
+
+    private void CancelEdit()
+    {
+        editingId = null;
+        form = new AddressRequest();
+    }
+
+    private async Task SaveAsync()
+    {
+        isSaving = true;
+        var result = editingId is null
+            ? await AddressClient.AddAsync(form)
+            : await AddressClient.UpdateAsync(editingId.Value, form);
+        isSaving = false;
+
+        if (!result.Success)
+        {
+            ShowMessage(result.Error, true);
+            return;
+        }
+        ShowMessage(editingId is null ? "Adresa a fost adaugata." : "Adresa a fost modificata.", false);
+        CancelEdit();
+        await LoadAsync();
+    }
+
+    private async Task SetDefaultAsync(AddressDto address)
+    {
+        var result = await AddressClient.SetDefaultAsync(address.Id);
+        if (!result.Success)
+        {
+            ShowMessage(result.Error, true);
+            return;
+        }
+        ShowMessage("Adresa implicita a fost schimbata.", false);
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(AddressDto address)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Stergi adresa \"{address.Text}\"?")) return;
+
+        var result = await AddressClient.DeleteAsync(address.Id);
+        if (!result.Success)
+        {
+            ShowMessage(result.Error, true);
+            return;
+        }
+        if (editingId == address.Id) CancelEdit();
+        ShowMessage("Adresa a fost stearsa.", false);
+        await LoadAsync();
+    }
+
+    private void ShowMessage(string? text, bool isError)
+    {
+        message = text;
+        messageIsError = isError;
+    }
+}
