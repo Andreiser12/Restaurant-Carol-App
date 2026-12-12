@@ -1,0 +1,9 @@
+@* Shown while a list is loading. *@
+<MudStack Spacing="2" Class="my-4">
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+    <MudText Class="carol-empty">@ChildContent</MudText>
+</MudStack>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

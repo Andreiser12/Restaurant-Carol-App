@@ -2,13 +2,13 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RestaurantCarol.Shared.DTOs.Orders;
 
-/// <summary>Raspunsul la crearea unei plati: adresa paginii de plata Stripe.</summary>
+/// <summary>The response to creating a payment: the address of the Stripe payment page.</summary>
 public class CheckoutSessionDto
 {
     public string Url { get; set; } = string.Empty;
 }
 
-/// <summary>Trimis de site dupa intoarcerea de la Stripe, ca serverul sa verifice plata.</summary>
+/// <summary>Sent by the site after returning from Stripe, so the server checks the payment.</summary>
 public class ConfirmPaymentRequest
 {
     [Required]

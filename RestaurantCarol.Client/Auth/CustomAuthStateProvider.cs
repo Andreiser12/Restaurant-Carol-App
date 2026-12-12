@@ -31,10 +31,10 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
 
             var claims = ParseClaimsFromJwt(token).ToList();
 
-            // Tokenul ramane in localStorage si dupa ce expira. Fara aceasta verificare,
-            // interfata ar arata utilizatorul ca logat, dar fiecare cerere ar primi 401.
-            // Atentie: aceasta verificare este doar pentru interfata; securitatea reala
-            // este pe server, care verifica semnatura si expirarea (ValidateLifetime).
+            // The token stays in localStorage even after it expires. Without this check,
+            // the UI would show the user as logged in, but every request would get 401.
+            // Note: this check is only for the UI; the real security
+            // is on the server, which checks the signature and the expiry (ValidateLifetime).
             if (IsExpired(claims))
             {
                 await _jsRuntime.InvokeVoidAsync("blazorAuth.remove", TOKEN_KEY);
@@ -74,8 +74,8 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
     }
 
     /// <summary>
-    /// "exp" din JWT = numarul de secunde de la 1 ianuarie 1970 (UTC) pana la expirare.
-    /// Un token fara "exp" valid este tratat ca expirat.
+    /// JWT "exp" = the number of seconds from 1 January 1970 (UTC) until expiry.
+    /// A token without a valid "exp" is treated as expired.
     /// </summary>
     private static bool IsExpired(IEnumerable<Claim> claims)
     {

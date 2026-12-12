@@ -16,7 +16,7 @@ public class AddressHttpClient : ApiClientBase, IAddressHttpClient
     public Task<ApiResult<AddressDto>> UpdateAsync(int addressId, AddressRequest request) =>
         PutAsync<AddressDto>($"api/addresses/{addressId}", request);
 
-    // 204 No Content: nu exista date de intors, doar reusita / eroarea
+    // 204 No Content: there is no data to return, only success / error
     public Task<ApiResult<object>> SetDefaultAsync(int addressId) =>
         PutAsync<object>($"api/addresses/{addressId}/default");
 

@@ -2,23 +2,25 @@
 @inject IJSRuntime JS
 @inject IAuthHttpClient AuthClient
 
-@* Casuta reCAPTCHA "Nu sunt robot". Pagina primeste tokenul prin OnTokenChanged si il trimite la server. *@
+@* The reCAPTCHA "I'm not a robot" box. The page receives the token through OnTokenChanged and sends it to the server. *@
 
 @if (config is { Enabled: true })
 {
-    <div class="captcha-box" @ref="container"></div>
+    @* Google draws its box inside this element, so the component needs a reference to a real element:
+       MudElement renders a single neutral container and gives that reference back through Ref. *@
+    <MudElement HtmlTag="div" Class="captcha-box" @bind-Ref="container" />
 }
 @if (loadError is not null)
 {
-    <p class="carol-alert-danger" role="alert">@loadError</p>
+    <MudAlert Severity="Severity.Error" Dense="true">@loadError</MudAlert>
 }
 
 @code {
-    /// <summary>Tokenul nou (sau null cand expira / trebuie bifat din nou).</summary>
+    /// <summary>The new token (or null when it expires / must be ticked again).</summary>
     [Parameter] public EventCallback<string?> OnTokenChanged { get; set; }
 
-    /// <summary>Tokenul trimis cand verificarea este dezactivata pe server (pagina il poate trimite oricum).</summary>
-    public const string DisabledToken = "captcha-dezactivat";
+    /// <summary>The token sent when the check is disabled on the server (the page can send it anyway).</summary>
+    public const string DisabledToken = "captcha-disabled";
 
     private CaptchaConfigDto? config;
     private ElementReference container;
@@ -31,14 +33,14 @@
     {
         config = await AuthClient.GetCaptchaConfigAsync();
         if (config is null)
-            loadError = "Verificarea \"Nu sunt robot\" nu poate fi incarcata. Serverul nu raspunde.";
+            loadError = "The \"I'm not a robot\" check cannot be loaded. The server is not responding.";
         else if (!config.Enabled)
             await OnTokenChanged.InvokeAsync(DisabledToken);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (config is not { Enabled: true } || widgetId is not null || rendering) return;
+        if (config is not { Enabled: true } || string.IsNullOrEmpty(container.Id) || widgetId is not null || rendering) return;
 
         rendering = true;
         try
@@ -48,7 +50,7 @@
         }
         catch (JSException)
         {
-            loadError = "Verificarea \"Nu sunt robot\" nu a putut fi incarcata. Verifica conexiunea la internet.";
+            loadError = "The \"I'm not a robot\" check could not be loaded. Check your internet connection.";
             StateHasChanged();
         }
         finally
@@ -60,7 +62,7 @@
     [JSInvokable]
     public Task OnTokenReceived(string? token) => OnTokenChanged.InvokeAsync(token);
 
-    /// <summary>Goleste casuta, ca utilizatorul sa o bifeze din nou (dupa o incercare esuata).</summary>
+    /// <summary>Clears the box, so the user ticks it again (after a failed attempt).</summary>
     public async Task ResetAsync()
     {
         if (config is not { Enabled: true } || widgetId is null) return;

@@ -3,101 +3,85 @@
 @inject IAuthHttpClient AuthClient
 @inject NavigationManager Navigation
 
-<PageTitle>Contul meu - Restaurant Carol</PageTitle>
+<PageTitle>My account - Restaurant Carol</PageTitle>
 
-<div class="restaurant-background-page">
-    <header class="restaurant-header">
-        <a href="./"><img src="images/carol_logo.png" alt="Logo Restaurant Carol" class="restaurant-logo" /></a>
-        <div class="restaurant-header-text">
-            <h1>Restaurant Carol</h1>
-            <p>Contul meu</p>
-        </div>
-    </header>
+<PageHeader Title="My account" Subtitle="Profile and shortcuts" />
 
-    <div class="carol-card" style="max-width: 750px;">
-        <h2>Profil</h2>
+<MudContainer MaxWidth="MaxWidth.Medium" Class="py-6">
+    <MudPaper Elevation="8" Class="carol-card pa-6">
+        <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary" GutterBottom="true">Profile</MudText>
 
         @if (isLoading)
         {
-            <p class="text-gold">Se incarca profilul...</p>
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+            <MudText Class="mt-2">Loading the profile...</MudText>
         }
         else if (user == null)
         {
-            @* Se ajunge aici daca API-ul nu raspunde sau daca tokenul a fost respins.
-               Inainte, pagina ramanea blocata la "Loading..." fara nicio iesire. *@
-            <div class="carol-alert-danger" role="alert">
-                Nu am putut incarca profilul. Serverul nu raspunde sau sesiunea a expirat.
-            </div>
-            <button class="btn-carol-gold" @onclick="LoadAsync">Incearca din nou</button>
-            <button class="btn-carol-gold btn-carol-dark" @onclick="HandleLogout">Autentifica-te din nou</button>
+            @* We get here if the API does not answer or if the token was rejected.
+               Before, the page stayed stuck at "Loading..." with no way out. *@
+            <MudAlert Severity="Severity.Error" Class="mb-3">
+                We could not load the profile. The server is not responding or the session has expired.
+            </MudAlert>
+            <MudStack Row="true" Spacing="2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LoadAsync">Try again</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="HandleLogout">Log in again</MudButton>
+            </MudStack>
         }
         else
         {
-            <table class="carol-table profile-table">
-                <caption class="visually-hidden">Datele contului</caption>
-                <tbody>
-                    <tr><th scope="row">Nume</th><td>@user.FirstName @user.LastName</td></tr>
-                    <tr><th scope="row">Email</th><td>@user.Email</td></tr>
-                    @if (!string.IsNullOrEmpty(user.PhoneNumber))
-                    {
-                        <tr><th scope="row">Telefon</th><td>@user.PhoneNumber</td></tr>
-                    }
-                    <tr><th scope="row">Rol</th><td><span class="status-badge status-registered">@RoleText(user.Role)</span></td></tr>
-                    @if (user.Role == UserRole.Customer)
-                    {
-                        <tr><th scope="row">Puncte de fidelitate</th><td>@user.LoyaltyPoints</td></tr>
-                    }
-                </tbody>
-            </table>
+            <MudStack Spacing="0" Class="carol-profile">
+                <ProfileRow Label="Name">@user.FirstName @user.LastName</ProfileRow>
+                <ProfileRow Label="Email">@user.Email</ProfileRow>
+                @if (!string.IsNullOrEmpty(user.PhoneNumber))
+                {
+                    <ProfileRow Label="Phone">@user.PhoneNumber</ProfileRow>
+                }
+                <ProfileRow Label="Role">
+                    <MudChip T="string" Size="Size.Small" Color="Color.Primary">@RoleText(user.Role)</MudChip>
+                </ProfileRow>
+                @if (user.Role == UserRole.Customer)
+                {
+                    <ProfileRow Label="Loyalty points">@user.LoyaltyPoints</ProfileRow>
+                }
+            </MudStack>
 
-            <hr class="gold-divider" />
+            <MudDivider Class="my-5" />
 
             @if (user.Role == UserRole.Customer)
             {
-                <h3 class="section-title">Comenzi</h3>
-                <button class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("menu")'>Vezi meniul si comanda</button>
-                <button class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("orders")'>Comenzile mele</button>
-                <button class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("addresses")'>Adresele mele</button>
+                <MudText Typo="Typo.h6" HtmlTag="h3" Color="Color.Primary" GutterBottom="true">Orders</MudText>
+                <MudStack Spacing="2">
+                    <MudButton Href="menu" Variant="Variant.Filled" Color="Color.Primary">See the menu and order</MudButton>
+                    <MudButton Href="orders" Variant="Variant.Filled" Color="Color.Primary">My orders</MudButton>
+                    <MudButton Href="addresses" Variant="Variant.Filled" Color="Color.Primary">My addresses</MudButton>
+                </MudStack>
             }
             else
             {
-                <h3 class="section-title">Spatiul de lucru</h3>
-
-                <div class="role-cards-grid">
+                <MudText Typo="Typo.h6" HtmlTag="h3" Color="Color.Primary" GutterBottom="true">Workspace</MudText>
+                <MudGrid Justify="Justify.Center">
                     @if (user.Role is UserRole.Chef or UserRole.Manager)
                     {
-                        <a href="chef" class="role-circle-card">
-                            <div class="role-circle-image"><img src="images/categorie_mancare.png" alt="" /></div>
-                            <span class="role-circle-title">Bucatarie</span>
-                        </a>
-                        <a href="dishes" class="role-circle-card">
-                            <div class="role-circle-image"><img src="images/categorie_populare.png" alt="" /></div>
-                            <span class="role-circle-title">Gestionare meniu</span>
-                        </a>
+                        <MudItem xs="6" sm="3"><CircleTile Title="Kitchen" ImageUrl="images/category-food.png" Href="chef" /></MudItem>
+                        <MudItem xs="6" sm="3"><CircleTile Title="Menu management" ImageUrl="images/category-popular.png" Href="dishes" /></MudItem>
                     }
-
                     @if (user.Role is UserRole.DeliveryDriver or UserRole.Manager)
                     {
-                        <a href="delivery" class="role-circle-card">
-                            <div class="role-circle-image"><img src="images/carol_logo.png" alt="" /></div>
-                            <span class="role-circle-title">Livrari</span>
-                        </a>
+                        <MudItem xs="6" sm="3"><CircleTile Title="Deliveries" ImageUrl="images/carol_logo.png" Href="delivery" /></MudItem>
                     }
-
                     @if (user.Role == UserRole.Manager)
                     {
-                        <a href="manager" class="role-circle-card">
-                            <div class="role-circle-image"><img src="images/categorie_bauturi.png" alt="" /></div>
-                            <span class="role-circle-title">Panou manager</span>
-                        </a>
+                        <MudItem xs="6" sm="3"><CircleTile Title="Manager panel" ImageUrl="images/category-drinks.png" Href="manager" /></MudItem>
                     }
-                </div>
+                </MudGrid>
             }
 
-            <button class="btn-carol-gold btn-carol-dark mt-4" @onclick="HandleLogout">Deconecteaza-te</button>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="mt-6" StartIcon="@Icons.Material.Filled.Logout"
+                       OnClick="HandleLogout">Log out</MudButton>
         }
-    </div>
-</div>
+    </MudPaper>
+</MudContainer>
 
 @code {
     private UserDto? user;
@@ -114,9 +98,9 @@
 
     private static string RoleText(UserRole role) => role switch
     {
-        UserRole.Customer => "Client",
-        UserRole.Chef => "Bucatar",
-        UserRole.DeliveryDriver => "Livrator",
+        UserRole.Customer => "Customer",
+        UserRole.Chef => "Chef",
+        UserRole.DeliveryDriver => "Delivery driver",
         UserRole.Manager => "Manager",
         _ => role.ToString()
     };

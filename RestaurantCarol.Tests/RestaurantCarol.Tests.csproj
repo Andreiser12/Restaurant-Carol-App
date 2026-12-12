@@ -29,7 +29,7 @@
     <ProjectReference Include="..\RestaurantCarol.Web\RestaurantCarol.Web.csproj" />
   </ItemGroup>
 
-  <!-- Fisierele .htaccess reale, testate in HardeningTests (cu nume diferite, ca sa nu se suprascrie). -->
+  <!-- The real .htaccess files, tested in HardeningTests (with different names, so they do not overwrite each other). -->
   <ItemGroup>
     <None Include="..\RestaurantCarol.Web\.htaccess" Link="htaccess\web.htaccess" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\RestaurantCarol.API\.htaccess" Link="htaccess\api.htaccess" CopyToOutputDirectory="PreserveNewest" />

@@ -1,7 +1,12 @@
 @inherits LayoutComponentBase
 
-<div class="main-wrapper">
-    <main>
-        @Body
-    </main>
-</div>
+@* The MudBlazor providers: theme (colours, fonts), popovers (MudSelect, menus, tooltips),
+   dialogs (confirmations) and snackbars (short notifications). *@
+<MudThemeProvider Theme="CarolTheme.Theme" IsDarkMode="true" />
+<MudPopoverProvider />
+<MudDialogProvider CloseOnEscapeKey="true" />
+<MudSnackbarProvider />
+
+<MudMainContent Class="carol-main pt-0">
+    @Body
+</MudMainContent>

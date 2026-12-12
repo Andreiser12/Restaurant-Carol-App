@@ -1,6 +1,6 @@
 namespace RestaurantCarol.Shared.DTOs.Orders;
 
-/// <summary>Costurile calculate de server inainte de plasarea comenzii.</summary>
+/// <summary>The costs computed by the server before the order is placed.</summary>
 public class OrderQuoteDto
 {
     public decimal FoodCost { get; set; }

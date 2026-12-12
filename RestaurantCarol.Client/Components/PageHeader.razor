@@ -1,25 +1,30 @@
-@* Antetul comun al paginilor interne: logo, titlu, subtitlu si linkuri de navigare. *@
-<header class="restaurant-header">
-    <a href="./" title="Pagina de start"><img src="images/carol_logo.png" alt="Logo Restaurant Carol" class="restaurant-logo" /></a>
-    <div class="restaurant-header-text">
-        <h1>@Title</h1>
-        @if (!string.IsNullOrEmpty(Subtitle))
-        {
-            <p>@Subtitle</p>
-        }
-    </div>
-</header>
-
-<nav class="carol-page-nav" aria-label="Navigare">
-    <a href="menu">Meniu</a>
-    <a href="dashboard">Contul meu</a>
-    @ChildContent
-</nav>
+@* The common header of the inner pages: logo, title, subtitle and navigation links. *@
+<MudPaper Elevation="4" Square="true" Class="carol-page-header">
+    <MudContainer MaxWidth="MaxWidth.Large">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="py-3">
+            <MudLink Href="./" aria-label="Home page">
+                <MudImage Src="images/carol_logo.png" Alt="Logo Restaurant Carol" Width="64" Height="64" />
+            </MudLink>
+            <MudStack Spacing="0">
+                <MudText Typo="Typo.h4" HtmlTag="h1" Color="Color.Primary">@Title</MudText>
+                @if (!string.IsNullOrEmpty(Subtitle))
+                {
+                    <MudText Typo="Typo.subtitle1" Class="carol-subtitle">@Subtitle</MudText>
+                }
+            </MudStack>
+        </MudStack>
+        <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap" Class="pb-2" HtmlTag="nav" aria-label="Navigation">
+            <MudButton Href="menu" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.RestaurantMenu">Menu</MudButton>
+            <MudButton Href="dashboard" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AccountCircle">My account</MudButton>
+            @ChildContent
+        </MudStack>
+    </MudContainer>
+</MudPaper>
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter] public string? Subtitle { get; set; }
 
-    /// <summary>Linkuri suplimentare, specifice paginii.</summary>
+    /// <summary>Extra links, specific to the page (MudButton with Href).</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 }

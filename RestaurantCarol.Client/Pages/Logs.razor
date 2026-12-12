@@ -2,55 +2,58 @@
 @attribute [Authorize(Roles = "Manager")]
 @inject ILogsHttpClient LogsClient
 
-<PageTitle>Jurnal activitate - Restaurant Carol</PageTitle>
+<PageTitle>Activity log - Restaurant Carol</PageTitle>
 
-<div class="restaurant-background-page">
-    <PageHeader Title="Jurnal activitate" Subtitle="Actiunile utilizatorilor, inregistrate de server">
-        <a href="manager">Panou manager</a>
-    </PageHeader>
+<PageHeader Title="Activity log" Subtitle="User actions, recorded by the server">
+    <NavLinkButton Href="manager" Icon="@Icons.Material.Filled.Dashboard">Manager panel</NavLinkButton>
+</PageHeader>
 
-    <section class="carol-panel">
-        <div class="carol-toolbar log-toolbar">
-            <div class="carol-form-group">
-                <label class="carol-form-label" for="log-day">Ziua</label>
-                <select id="log-day" class="carol-input" value="@selectedDay.ToString("yyyy-MM-dd")" @onchange="OnDayChanged">
-                    @foreach (var day in days)
-                    {
-                        <option value="@day.ToString("yyyy-MM-dd")">@day.ToString("dd.MM.yyyy")</option>
-                    }
-                </select>
-            </div>
-            <div class="carol-form-group">
-                <label class="carol-form-label" for="log-search">Cauta</label>
-                <input id="log-search" class="carol-input" @bind="search" @bind:event="oninput"
-                       @onkeyup="OnSearchKeyUp" placeholder="ex: email, /api/orders, 500" />
-            </div>
-            <button type="button" class="btn-table" @onclick="LoadAsync">Cauta / reimprospateaza</button>
-        </div>
+<PagePanel>
+    <MudGrid Spacing="2" Class="mb-3" Style="align-items: center">
+        <MudItem xs="12" sm="3">
+            <MudSelect T="DateOnly" Value="selectedDay" ValueChanged="OnDayChanged" Label="Day" Variant="Variant.Outlined" Dense="true">
+                @foreach (var day in days)
+                {
+                    <MudSelectItem T="DateOnly" Value="day">@day.ToString("dd.MM.yyyy")</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="search" Label="Search" Placeholder="e.g. email, /api/orders, 500" Immediate="true"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" OnKeyUp="OnSearchKeyUp"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        </MudItem>
+        <MudItem xs="12" sm="3">
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" OnClick="LoadAsync">Search / refresh</MudButton>
+        </MudItem>
+    </MudGrid>
 
-        @if (error is not null)
-        {
-            <div class="carol-alert-danger wide" role="alert">@error</div>
-        }
-        else if (log is null)
-        {
-            <p class="carol-empty" role="status">Se incarca jurnalul...</p>
-        }
-        else if (log.Lines.Count == 0)
-        {
-            <p class="carol-empty">Nu exista inregistrari pentru @log.Day.ToString("dd.MM.yyyy")@(string.IsNullOrWhiteSpace(search) ? "" : " si filtrul ales").</p>
-        }
-        else
-        {
-            <p class="carol-hint">
-                @log.Lines.Count din @log.TotalMatching inregistrari (cele mai noi primele).
-                Fisierul de pe server: <code>logs/activitate-@(log.Day.ToString("yyyyMMdd")).log</code>
-            </p>
-            <pre class="log-view" tabindex="0" aria-label="Inregistrarile din jurnal">@foreach (var line in log.Lines)
-{<span class="@LineClass(line)">@line</span>@("\n")}</pre>
-        }
-    </section>
-</div>
+    @if (error is not null)
+    {
+        <MudAlert Severity="Severity.Error">@error</MudAlert>
+    }
+    else if (log is null)
+    {
+        <LoadingText>Loading the log...</LoadingText>
+    }
+    else if (log.Lines.Count == 0)
+    {
+        <MudText Class="carol-empty">There are no entries for @log.Day.ToString("dd.MM.yyyy")@(string.IsNullOrWhiteSpace(search) ? "" : " and the chosen filter").</MudText>
+    }
+    else
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary mb-2">
+            @log.Lines.Count of @log.TotalMatching entries (newest first).
+            The file on the server: logs/activity-@(log.Day.ToString("yyyyMMdd")).log
+        </MudText>
+        <MudPaper Elevation="0" Outlined="true" Class="carol-log-view pa-3" tabindex="0" aria-label="The log entries">
+            @foreach (var line in log.Lines)
+            {
+                <MudText Typo="Typo.body2" Color="LineColor(line)" Class="carol-log-line">@line</MudText>
+            }
+        </MudPaper>
+    }
+</PagePanel>
 
 @code {
     private List<DateOnly> days = new();
@@ -80,14 +83,11 @@
         else error = result.Error;
     }
 
-    private async Task OnDayChanged(ChangeEventArgs e)
+    private async Task OnDayChanged(DateOnly day)
     {
-        if (DateOnly.TryParse(e.Value?.ToString(), out var day))
-        {
-            selectedDay = day;
-            log = null;
-            await LoadAsync();
-        }
+        selectedDay = day;
+        log = null;
+        await LoadAsync();
     }
 
     private async Task OnSearchKeyUp(KeyboardEventArgs e)
@@ -95,6 +95,6 @@
         if (e.Key == "Enter") await LoadAsync();
     }
 
-    private static string LineClass(string line) =>
-        line.Contains("[ERR]") ? "log-error" : line.Contains("[WRN]") ? "log-warning" : "";
+    private static Color LineColor(string line) =>
+        line.Contains("[ERR]") ? Color.Error : line.Contains("[WRN]") ? Color.Warning : Color.Default;
 }

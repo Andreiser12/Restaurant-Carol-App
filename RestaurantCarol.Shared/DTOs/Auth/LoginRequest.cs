@@ -11,7 +11,7 @@ public class LoginRequest
     [Required(ErrorMessage = "Password is required.")]
     public string Password { get; set; } = string.Empty;
 
-    /// <summary>Tokenul primit de la widget-ul reCAPTCHA ("Nu sunt robot"), verificat pe server.</summary>
+    /// <summary>The token from the reCAPTCHA widget ("I'm not a robot"), checked on the server.</summary>
     [StringLength(4000)]
     public string? CaptchaToken { get; set; }
 }

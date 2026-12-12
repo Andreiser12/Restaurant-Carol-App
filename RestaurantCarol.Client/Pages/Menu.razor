@@ -9,404 +9,282 @@
 
 <PageTitle>Restaurant Carol - Menu</PageTitle>
 
-<div class="wpf-window-container">
-    <!-- 1. TOP HEADER BAR (matches MeniuRestaurantView.xaml Border Row 0) -->
-    <header class="wpf-menu-header">
-        <!-- Column 0: Loyalty Points Badge -->
-        <div class="wpf-header-col-left">
-            @if (currentUser != null && currentUser.Role == UserRole.Customer)
+@* 1. TOP HEADER BAR: loyalty points, welcome text, and the panels of the guest / customer / staff *@
+<MudPaper Elevation="6" Square="true" Class="carol-menu-header">
+    <MudGrid Spacing="2" Class="align-center">
+        <MudItem xs="12" md="3">
+            @if (currentUser?.Role == UserRole.Customer)
             {
-                <div class="wpf-points-badge">
-                    <span>🪙 @currentUser.LoyaltyPoints Points</span>
-                </div>
+                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Stars">
+                    @currentUser.LoyaltyPoints Points
+                </MudChip>
             }
-        </div>
+        </MudItem>
+        <MudItem xs="12" md="3">
+            <MudText Typo="Typo.h5" HtmlTag="h1" Color="Color.Primary" Align="Align.Center">Welcome to Carol!</MudText>
+        </MudItem>
+        <MudItem xs="12" md="6">
+            <MudStack Row="true" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="2">
+                @if (currentUser == null)
+                {
+                    <MudButton Href="login" Variant="Variant.Filled" Color="Color.Primary">Log in</MudButton>
+                    <MudButton Href="register" Variant="Variant.Outlined" Color="Color.Primary">Register</MudButton>
+                    <MudChip T="string" Href="./" Icon="@Icons.Material.Filled.Person" Variant="Variant.Text">Guest</MudChip>
+                }
+                else if (currentUser.Role != UserRole.Customer)
+                {
+                    @* Staff (chef, delivery driver, manager) do not order: the API would answer 403 *@
+                    <HeaderPanel Title="STAFF PANEL" Subtitle="Workspace" Href="dashboard" Icon="@Icons.Material.Filled.Work" />
+                    <MudChip T="string" Icon="@Icons.Material.Filled.Logout" OnClick="HandleLogout" Variant="Variant.Text"
+                             title="Log out">@currentUser.FirstName</MudChip>
+                }
+                else
+                {
+                    <HeaderPanel Title="CART" Subtitle="@($"{Cart.TotalCount} item(s)")" Highlight="@($"{Cart.TotalPrice:0.00} RON")"
+                                 Icon="@Icons.Material.Filled.ShoppingCart" OnClick="() => showCartModal = true" />
+                    <HeaderPanel Title="ADDRESS" Subtitle="@ShortAddress" Href="addresses" Icon="@Icons.Material.Filled.Home"
+                                 Tooltip="@(defaultAddress ?? "Add a delivery address")" />
+                    <HeaderPanel Title="ORDER STATUS" Href="orders" Icon="@Icons.Material.Filled.Receipt"
+                                 Subtitle="@(activeOrder is null ? "No active orders" : $"{activeOrder.Code}: {activeOrder.Status.ToDisplayText()}")" />
+                    <MudChip T="string" Icon="@Icons.Material.Filled.Logout" OnClick="HandleLogout" Variant="Variant.Text"
+                             title="Log out">@currentUser.FirstName</MudChip>
+                }
+            </MudStack>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
 
-        <!-- Column 1: Welcome to Carol Badge -->
-        <div class="wpf-welcome-badge">
-            Bine ai venit la Carol!
-        </div>
+@* 2. MAIN CONTENT AREA *@
+<MudContainer MaxWidth="MaxWidth.Large" Class="carol-menu-content py-6">
+    @if (isLoading)
+    {
+        <MudStack AlignItems="AlignItems.Center" Class="py-16">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+            <MudText Typo="Typo.h6" Color="Color.Primary">Loading the menu...</MudText>
+        </MudStack>
+    }
+    else if (currentView == MenuViewType.Hub)
+    {
+        @* VIEW A: HUB (search + the three big circles) *@
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="4" Class="mb-4">
+            <MudImage Src="images/carol_logo.png" Alt="Logo" Class="carol-brand-logo d-none d-md-flex" />
+            <MudStack Spacing="2" Class="carol-search-box">
+                <MudTextField @bind-Value="searchText" Placeholder="Search dishes..." Variant="Variant.Outlined"
+                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                              Immediate="true" DebounceInterval="300" OnDebounceIntervalElapsed="ApplyFilters"
+                              aria-label="Search dishes" />
+                <MudStack Row="true" Spacing="2" Justify="Justify.Center">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FilterList"
+                               OnClick="() => showAllergensPanel = !showAllergensPanel">
+                        @(showAllergensPanel ? "Hide allergens" : "Filter by allergens")
+                    </MudButton>
+                    @if (IsFiltering)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Close"
+                                   OnClick="ClearFilters">Stop searching</MudButton>
+                    }
+                </MudStack>
+            </MudStack>
+            <MudImage Src="images/carol_logo.png" Alt="" Class="carol-brand-logo d-none d-md-flex" />
+        </MudStack>
 
-        <!-- Column 2: Right Control Panel -->
-        <div class="wpf-header-col-right">
-            @if (currentUser == null)
-            {
-                <!-- Guest Panel (VizibilitatePanouOaspete) -->
-                <button class="wpf-header-btn" @onclick='() => Navigation.NavigateTo("login")'>
-                    Logheaza-te
-                </button>
+        @* Row 1: expandable allergens panel *@
+        <MudCollapse Expanded="showAllergensPanel">
+            <MudPaper Elevation="2" Class="pa-4 mb-4">
+                <MudText Typo="Typo.subtitle2" Color="Color.Primary" GutterBottom="true">Tick the allergens you want to AVOID:</MudText>
+                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
+                    @foreach (var allergen in allAllergens)
+                    {
+                        var isExcluded = selectedAllergenIds.Contains(allergen.Id);
+                        <MudChip T="int" Value="allergen.Id" OnClick="() => ToggleAllergen(allergen.Id)"
+                                 Color="@(isExcluded ? Color.Error : Color.Default)" Variant="@(isExcluded ? Variant.Filled : Variant.Outlined)"
+                                 Icon="@(isExcluded ? Icons.Material.Filled.Block : Icons.Material.Outlined.Circle)">@allergen.Name</MudChip>
+                    }
+                </MudStack>
+            </MudPaper>
+        </MudCollapse>
 
-                <button class="wpf-header-btn" @onclick='() => Navigation.NavigateTo("register")'>
-                    Inregistreaza-te
-                </button>
-
-                <div class="wpf-user-pill" @onclick='() => Navigation.NavigateTo("./")' title="Return to Start Page">
-                    <span>Oaspete</span>
-                </div>
-            }
-            else if (currentUser.Role != UserRole.Customer)
-            {
-                <!-- Angajatii (bucatar, livrator, manager) nu comanda: API-ul le-ar raspunde 403 -->
-                <div class="wpf-header-panel" @onclick='() => Navigation.NavigateTo("dashboard")'>
-                    <span class="wpf-panel-title">PANOU ANGAJAT</span>
-                    <span class="wpf-panel-subtitle">Spatiul de lucru</span>
-                </div>
-
-                <div class="wpf-user-pill" @onclick="HandleLogout" title="Deconecteaza-te">
-                    <span>@currentUser.FirstName</span>
-                </div>
-            }
-            else
-            {
-                <!-- Client Panel (VizibilitatePanouClient) -->
-                <!-- Cart Panel -->
-                <div class="wpf-header-panel" @onclick="() => showCartModal = true">
-                    <span class="wpf-panel-title">COS</span>
-                    <span class="wpf-panel-subtitle">@Cart.TotalCount produs(e)</span>
-                    <span class="wpf-panel-highlight">@Cart.TotalPrice.ToString("0.00") lei</span>
-                </div>
-
-                <!-- Address Panel -->
-                <div class="wpf-header-panel" @onclick='() => Navigation.NavigateTo("addresses")' title="@(defaultAddress ?? "Adauga o adresa de livrare")">
-                    <span class="wpf-panel-title">ADRESA</span>
-                    <span class="wpf-panel-subtitle">@ShortAddress</span>
-                </div>
-
-                <!-- Order Status Panel -->
-                <div class="wpf-header-panel" @onclick='() => Navigation.NavigateTo("orders")'>
-                    <span class="wpf-panel-title">STARE COMANDA</span>
-                    <span class="wpf-panel-subtitle">@(activeOrder is null ? "Fara comenzi active" : $"{activeOrder.Code}: {activeOrder.Status.ToDisplayText()}")</span>
-                </div>
-
-                <!-- User Profile & Logout -->
-                <div class="wpf-user-pill" @onclick="HandleLogout" title="Deconecteaza-te">
-                    <span>@currentUser.FirstName</span>
-                </div>
-            }
-        </div>
-    </header>
-
-    <!-- 2. MAIN CONTENT AREA (matches contentArea from MeniuRestaurantView.xaml) -->
-    <main class="wpf-content-area">
-        @if (isLoading)
+        @if (IsFiltering)
         {
-            <div class="d-flex justify-content-center align-items-center" style="min-height: 400px;">
-                <p style="color: #D2AF6D; font-size: 1.5rem; font-weight: 600;">Se incarca meniul...</p>
-            </div>
+            @* While searching, the dishes are shown directly *@
+            <MudText Typo="Typo.h5" HtmlTag="h2" Align="Align.Center" Class="my-4">Search results (@displayedDishes.Count)</MudText>
+            <DishGrid Dishes="displayedDishes" OnSelect="OpenDishDetails" />
         }
         else
         {
-            <!-- VIEW A: HUB USER CONTROL (matches HubUserControl.xaml) -->
-            @if (currentView == MenuViewType.Hub)
-            {
-                <!-- Row 0: Double Circular Logos + Centered Search Box -->
-                <section class="wpf-hub-search-row">
-                    <!-- Left Circular Logo -->
-                    <div class="wpf-hub-logo-circle">
-                        <img src="images/carol_logo.png" alt="Logo" />
-                    </div>
-
-                    <!-- Center Search Box & Buttons -->
-                    <div class="wpf-search-center-box">
-                        @if (!string.IsNullOrWhiteSpace(searchText) || selectedAllergenIds.Count > 0)
-                        {
-                            <button class="wpf-btn-action" style="background-color: #633333; color: white;" @onclick="ClearFilters">
-                                ✕ Opreste cautarea
-                            </button>
-                        }
-
-                        <div class="wpf-search-input-pill">
-                            <span class="wpf-search-icon">🔍</span>
-                            <input type="text"
-                                   class="wpf-search-textbox"
-                                   placeholder="Cauta preparate..."
-                                   @bind="searchText"
-                                   @bind:event="oninput"
-                                   @onkeyup="ApplyFilters" />
-                        </div>
-
-                        <button class="wpf-btn-action" @onclick="() => showAllergensPanel = !showAllergensPanel">
-                            @(showAllergensPanel ? "Ascunde alergeni" : "Filtreaza dupa alergeni")
-                        </button>
-                    </div>
-
-                    <!-- Right Circular Logo -->
-                    <div class="wpf-hub-logo-circle">
-                        <img src="images/carol_logo.png" alt="Logo" />
-                    </div>
-                </section>
-
-                <!-- Row 1: Expandable Allergens Panel -->
-                @if (showAllergensPanel)
-                {
-                    <div class="wpf-allergens-box">
-                        <p style="color: #D2AF6D; font-size: 14px; font-weight: 600; margin-bottom: 12px;">
-                            Bifeaza alergenii pe care vrei sa-i EVITI:
-                        </p>
-                        <div class="d-flex flex-wrap gap-2">
-                            @foreach (var allergen in allAllergens)
-                            {
-                                var isExcluded = selectedAllergenIds.Contains(allergen.Id);
-                                <div class="wpf-allergen-badge @(isExcluded ? "excluded" : "")"
-                                     @onclick="() => ToggleAllergen(allergen.Id)">
-                                    <input type="checkbox" checked="@isExcluded" style="margin-right: 6px; cursor: pointer;" />
-                                    <span>@allergen.Name</span>
-                                </div>
-                            }
-                        </div>
-                    </div>
-                }
-
-                <!-- If searching, show dishes grid directly -->
-                @if (!string.IsNullOrWhiteSpace(searchText) || selectedAllergenIds.Count > 0)
-                {
-                    <h3 class="text-center text-white my-4" style="text-shadow: 0 2px 8px #000;">
-                        Rezultate cautare (@displayedDishes.Count)
-                    </h3>
-                    <div class="wpf-uniform-grid-3">
-                        @foreach (var dish in displayedDishes)
-                        {
-                            <div class="wpf-circle-item-container" @onclick="() => OpenDishDetails(dish)">
-                                <div class="wpf-item-circle">
-                                    <img src="@(string.IsNullOrEmpty(dish.ImagePath) ? "images/carol_logo.png" : dish.ImagePath)" alt="@dish.Name" />
-                                </div>
-                                <span class="wpf-circle-title">@dish.Name</span>
-                                <span class="wpf-circle-price">@dish.Price.ToString("0.00") lei</span>
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <!-- Row 2: The 3 Big Category Circles from HubUserControl.xaml -->
-                    <div class="wpf-uniform-grid-3" style="margin-top: 40px;">
-                        <!-- 1. Cele mai populare -->
-                        <div class="wpf-circle-item-container" @onclick="NavigateToPopularDishes">
-                            <div class="wpf-item-circle">
-                                <img src="images/categorie_populare.png" alt="Cele mai populare" />
-                            </div>
-                            <span class="wpf-circle-title">Cele mai populare</span>
-                        </div>
-
-                        <!-- 2. Mancare -->
-                        <div class="wpf-circle-item-container" @onclick='() => NavigateToSubcategories(CategoryType.Food, "Mancare")'>
-                            <div class="wpf-item-circle">
-                                <img src="images/categorie_mancare.png" alt="Mancare" />
-                            </div>
-                            <span class="wpf-circle-title">Mancare</span>
-                        </div>
-
-                        <!-- 3. Bauturi -->
-                        <div class="wpf-circle-item-container" @onclick='() => NavigateToSubcategories(CategoryType.Drinks, "Bauturi")'>
-                            <div class="wpf-item-circle">
-                                <img src="images/categorie_bauturi.png" alt="Bauturi" />
-                            </div>
-                            <span class="wpf-circle-title">Bauturi</span>
-                        </div>
-                    </div>
-                }
-            }
-
-            <!-- VIEW B: SUBCATEGORIES (matches ListaCategoriiUserControl.xaml) -->
-            else if (currentView == MenuViewType.Categories)
-            {
-                <div class="wpf-sub-header-row">
-                    <button class="wpf-back-button" @onclick="HandleBackClick">←</button>
-                    <div class="text-center">
-                        <div class="wpf-hub-logo-circle mx-auto mb-2">
-                            <img src="@(selectedType == CategoryType.Drinks ? "images/categorie_bauturi.png" : "images/categorie_mancare.png")" alt="Logo" />
-                        </div>
-                        <h2 class="wpf-category-header-title">@currentSectionTitle</h2>
-                    </div>
-                    <div style="width: 50px;"></div>
-                </div>
-
-                <div class="wpf-uniform-grid-3 mt-4">
-                    @foreach (var cat in displayedCategories)
-                    {
-                        <div class="wpf-circle-item-container" @onclick="() => NavigateToDishesByCategory(cat)">
-                            <div class="wpf-item-circle">
-                                <img src="images/carol_logo.png" alt="@cat.Name" />
-                            </div>
-                            <span class="wpf-circle-title">@cat.Name</span>
-                        </div>
-                    }
-                </div>
-            }
-
-            <!-- VIEW C: DISHES LIST (matches ListaPreparateUserControl.xaml) -->
-            else if (currentView == MenuViewType.Dishes)
-            {
-                <div class="wpf-sub-header-row">
-                    <button class="wpf-back-button" @onclick="HandleBackClick">←</button>
-                    <div class="text-center">
-                        <div class="wpf-hub-logo-circle mx-auto mb-2">
-                            <img src="images/carol_logo.png" alt="Logo" />
-                        </div>
-                        <h2 class="wpf-category-header-title">@currentSectionTitle</h2>
-                    </div>
-                    <div style="width: 50px;"></div>
-                </div>
-
-                @if (displayedDishes.Count == 0)
-                {
-                    <p class="text-center my-5" style="color: #D2AF6D; font-size: 1.3rem;">
-                        Nu exista preparate disponibile in aceasta categorie.
-                    </p>
-                }
-                else
-                {
-                    <div class="wpf-uniform-grid-3 mt-4">
-                        @foreach (var dish in displayedDishes)
-                        {
-                            <div class="wpf-circle-item-container" @onclick="() => OpenDishDetails(dish)">
-                                <div class="wpf-item-circle">
-                                    <img src="@(string.IsNullOrEmpty(dish.ImagePath) ? "images/carol_logo.png" : dish.ImagePath)" alt="@dish.Name" />
-                                </div>
-                                <span class="wpf-circle-title">@dish.Name</span>
-                                <span class="wpf-circle-price">@dish.Price.ToString("0.00") lei</span>
-                            </div>
-                        }
-                    </div>
-                }
-            }
+            @* Row 2: the 3 big category circles *@
+            <MudGrid Justify="Justify.Center" Class="mt-6">
+                <MudItem xs="12" sm="4"><CircleTile Title="Most popular" ImageUrl="images/category-popular.png" OnClick="NavigateToPopularDishes" /></MudItem>
+                <MudItem xs="12" sm="4"><CircleTile Title="Food" ImageUrl="images/category-food.png" OnClick='() => NavigateToSubcategories(CategoryType.Food, "Food")' /></MudItem>
+                <MudItem xs="12" sm="4"><CircleTile Title="Drinks" ImageUrl="images/category-drinks.png" OnClick='() => NavigateToSubcategories(CategoryType.Drinks, "Drinks")' /></MudItem>
+            </MudGrid>
         }
-    </main>
-
-    <!-- 3. DISH DETAIL MODAL (matches DetaliuPreparatView.xaml) -->
-    @if (selectedDish != null)
+    }
+    else
     {
-        <div class="wpf-modal-overlay" @onclick="CloseDishDetails">
-            <div class="wpf-modal-card" @onclick:stopPropagation="true">
-                <button class="wpf-modal-close-btn" @onclick="CloseDishDetails">✕</button>
+        @* VIEW B: SUBCATEGORIES and VIEW C: DISHES LIST share the same title row with a back button *@
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="mb-4">
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Color="Color.Primary" Variant="Variant.Outlined"
+                           Size="Size.Large" aria-label="Back" OnClick="HandleBackClick" />
+            <MudSpacer />
+            <MudStack AlignItems="AlignItems.Center" Spacing="1">
+                <MudAvatar Size="Size.Large">
+                    <MudImage Src="@SectionImage" Alt="" />
+                </MudAvatar>
+                <MudText Typo="Typo.h4" HtmlTag="h2" Color="Color.Primary">@currentSectionTitle</MudText>
+            </MudStack>
+            <MudSpacer />
+            <MudElement HtmlTag="span" Class="carol-back-placeholder" />
+        </MudStack>
 
-                <div class="wpf-modal-img-circle">
-                    <img src="@(string.IsNullOrEmpty(selectedDish.ImagePath) ? "images/carol_logo.png" : selectedDish.ImagePath)" alt="@selectedDish.Name" />
-                </div>
+        @if (currentView == MenuViewType.Categories)
+        {
+            <MudGrid Justify="Justify.Center">
+                @foreach (var cat in displayedCategories)
+                {
+                    <MudItem xs="12" sm="6" md="4" @key="cat.Id">
+                        <CircleTile Title="@cat.Name" ImageUrl="images/carol_logo.png" OnClick="() => NavigateToDishesByCategory(cat)" />
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+        else if (displayedDishes.Count == 0)
+        {
+            <MudText Typo="Typo.h6" Color="Color.Primary" Align="Align.Center" Class="my-10">
+                There are no dishes available in this category.
+            </MudText>
+        }
+        else
+        {
+            <DishGrid Dishes="displayedDishes" OnSelect="OpenDishDetails" />
+        }
+    }
+</MudContainer>
 
-                <h2 style="color: #D2AF6D; text-align: center; font-size: 24px; font-weight: 600; margin-bottom: 6px;">
-                    @selectedDish.Name
-                </h2>
-                <h4 style="color: #ffffff; text-align: center; font-size: 20px; font-weight: bold; margin-bottom: 14px;">
-                    @selectedDish.Price.ToString("0.00") lei
-                </h4>
-
+@* 3. DISH DETAIL DIALOG *@
+<MudDialog @bind-Visible="ShowDishDialog" Options="DishDialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h5" Color="Color.Primary">@selectedDish?.Name</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (selectedDish is not null)
+        {
+            <MudStack AlignItems="AlignItems.Center" Spacing="2">
+                <MudImage Src="@(string.IsNullOrEmpty(selectedDish.ImagePath) ? "images/carol_logo.png" : selectedDish.ImagePath)"
+                          Alt="@selectedDish.Name" ObjectFit="ObjectFit.Cover" Class="carol-dish-image" />
+                <MudText Typo="Typo.h5">@selectedDish.Price.ToString("0.00") RON</MudText>
                 @if (!string.IsNullOrEmpty(selectedDish.Description))
                 {
-                    <p style="color: #cccccc; font-size: 14px; text-align: center; line-height: 1.5; margin-bottom: 16px;">
-                        @selectedDish.Description
-                    </p>
+                    <MudText Typo="Typo.body2" Align="Align.Center" Class="mud-text-secondary">@selectedDish.Description</MudText>
                 }
+            </MudStack>
 
-                <!-- Nutritional values grid -->
-                <div class="wpf-nutrition-grid">
-                    <div>Portie: <span>@selectedDish.PortionSize g</span></div>
-                    <div>Calorii: <span>@(selectedDish.Calories ?? 0) kcal</span></div>
-                    <div>Proteine: <span>@(selectedDish.Proteins ?? 0) g</span></div>
-                    <div>Grasimi: <span>@(selectedDish.Fats ?? 0) g</span></div>
-                    <div>Carbohidrati: <span>@(selectedDish.Carbohydrates ?? 0) g</span></div>
-                    <div>Sare: <span>@(selectedDish.Salt ?? 0) g</span></div>
-                </div>
+            @* Nutritional values *@
+            <MudGrid Spacing="1" Class="my-3">
+                <NutritionItem Label="Portion" Value="@($"{selectedDish.PortionSize} g")" />
+                <NutritionItem Label="Calories" Value="@($"{selectedDish.Calories ?? 0} kcal")" />
+                <NutritionItem Label="Protein" Value="@($"{selectedDish.Proteins ?? 0} g")" />
+                <NutritionItem Label="Fat" Value="@($"{selectedDish.Fats ?? 0} g")" />
+                <NutritionItem Label="Carbohydrates" Value="@($"{selectedDish.Carbohydrates ?? 0} g")" />
+                <NutritionItem Label="Salt" Value="@($"{selectedDish.Salt ?? 0} g")" />
+            </MudGrid>
 
-                @if (selectedDish.Allergens.Count > 0)
+            @if (selectedDish.Allergens.Any())
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">
+                    Allergens: @string.Join(", ", selectedDish.Allergens.Select(a => a.Name))
+                </MudText>
+            }
+
+            <MudStack Row="true" Justify="Justify.Center" Class="my-3">
+                <QuantityStepper @bind-Value="orderQuantity" Name="@selectedDish.Name" ButtonSize="Size.Medium" />
+            </MudStack>
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (selectedDish is not null)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large"
+                       StartIcon="@Icons.Material.Filled.AddShoppingCart" OnClick="AddToCart">
+                Add to cart • @((selectedDish.Price * orderQuantity).ToString("0.00")) RON
+            </MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@* 4. CART DIALOG *@
+<MudDialog @bind-Visible="showCartModal" Options="DishDialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h5" Color="Color.Primary">Your Cart</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (Cart.Items.Count == 0)
+        {
+            <MudText Align="Align.Center" Class="my-4 carol-empty">The shopping cart is empty.</MudText>
+        }
+        else
+        {
+            <MudStack Spacing="1">
+                @foreach (var item in Cart.Items)
                 {
-                    <div style="margin: 12px 0; font-size: 13px;">
-                        <span style="color: #D2AF6D; font-weight: 600;">Alergeni: </span>
-                        <span style="color: #ffb3b3;">@string.Join(", ", selectedDish.Allergens.Select(a => a.Name))</span>
-                    </div>
+                    <MudPaper Elevation="0" Outlined="true" Class="pa-2" @key="item.DishId">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+                            <MudAvatar Size="Size.Medium">
+                                <MudImage Src="@(string.IsNullOrEmpty(item.ImagePath) ? "images/carol_logo.png" : item.ImagePath)" Alt="" />
+                            </MudAvatar>
+                            <MudStack Spacing="0">
+                                <MudText Typo="Typo.subtitle2">@item.Name</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Primary">@item.Price.ToString("0.00") RON</MudText>
+                            </MudStack>
+                            <MudSpacer />
+                            <QuantityStepper Value="item.Quantity" Name="@item.Name" AllowZero="true"
+                                             ValueChanged="q => Cart.UpdateQuantity(item.DishId, q)" />
+                            <MudText Typo="Typo.subtitle2" Color="Color.Primary" Align="Align.Right" Class="carol-subtotal">
+                                @item.Subtotal.ToString("0.00") RON
+                            </MudText>
+                        </MudStack>
+                    </MudPaper>
                 }
+            </MudStack>
 
-                <!-- Quantity selector -->
-                <div class="d-flex align-items-center justify-content-center gap-3 my-3">
-                    <button class="wpf-qty-btn" @onclick="() => { if (orderQuantity > 1) orderQuantity--; }">-</button>
-                    <span style="font-size: 22px; font-weight: bold; min-width: 40px; text-align: center; color: white;">@orderQuantity</span>
-                    <button class="wpf-qty-btn" disabled="@(orderQuantity >= CartService.MaxQuantityPerDish)" @onclick="() => { if (orderQuantity < CartService.MaxQuantityPerDish) orderQuantity++; }">+</button>
-                </div>
+            <MudDivider Class="my-3" />
+            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                <MudText Typo="Typo.h6">Total to pay:</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Primary">@Cart.TotalPrice.ToString("0.00") RON</MudText>
+            </MudStack>
 
-                <!-- Add to cart -->
-                <button class="wpf-btn-gold-full" @onclick="AddToCart">
-                    Adauga in cos • @((selectedDish.Price * orderQuantity).ToString("0.00")) lei
-                </button>
-            </div>
-        </div>
-    }
-
-    <!-- 4. CART MODAL -->
-    @if (showCartModal)
-    {
-        <div class="wpf-modal-overlay" @onclick="() => showCartModal = false">
-            <div class="wpf-modal-card" @onclick:stopPropagation="true">
-                <button class="wpf-modal-close-btn" @onclick="() => showCartModal = false">✕</button>
-
-                <h2 style="color: #D2AF6D; text-align: center; font-size: 26px; margin-bottom: 20px;">Cosul Tau</h2>
-
-                @if (Cart.Items.Count == 0)
-                {
-                    <p class="text-center my-4" style="color: #999999;">Cosul de cumparaturi este gol.</p>
-                }
-                else
-                {
-                    <div style="max-height: 45vh; overflow-y: auto; margin-bottom: 20px;">
-                        @foreach (var item in Cart.Items)
-                        {
-                            <div class="d-flex align-items-center justify-content-between p-2 mb-2" style="background: rgba(0,0,0,0.35); border-radius: 8px;">
-                                <div class="d-flex align-items-center gap-3">
-                                    <img src="@(string.IsNullOrEmpty(item.ImagePath) ? "images/carol_logo.png" : item.ImagePath)" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;" />
-                                    <div>
-                                        <div style="font-weight: 600; color: #fff; font-size: 14px;">@item.Name</div>
-                                        <div style="color: #D2AF6D; font-size: 13px;">@item.Price.ToString("0.00") lei</div>
-                                    </div>
-                                </div>
-                                <div class="d-flex align-items-center gap-2">
-                                    <button class="wpf-qty-btn" style="width: 28px; height: 28px; font-size: 14px;" @onclick="() => Cart.UpdateQuantity(item.DishId, item.Quantity - 1)">-</button>
-                                    <span style="font-weight: bold; min-width: 24px; text-align: center; color: white;">@item.Quantity</span>
-                                    <button class="wpf-qty-btn" style="width: 28px; height: 28px; font-size: 14px;" @onclick="() => Cart.UpdateQuantity(item.DishId, item.Quantity + 1)">+</button>
-                                    <span style="font-weight: bold; color: #D2AF6D; margin-left: 8px; min-width: 70px; text-align: right;">
-                                        @item.Subtotal.ToString("0.00") lei
-                                    </span>
-                                </div>
-                            </div>
-                        }
-                    </div>
-
-                    <div class="d-flex justify-content-between align-items-center p-3" style="border-top: 1px solid #D2AF6D;">
-                        <span style="font-size: 18px; font-weight: bold; color: white;">Total de plata:</span>
-                        <span style="font-size: 22px; font-weight: bold; color: #D2AF6D;">@Cart.TotalPrice.ToString("0.00") lei</span>
-                    </div>
-
-                    @if (currentUser != null && currentUser.Role != UserRole.Customer)
-                    {
-                        <div class="alert alert-warning text-dark mt-3 p-2 text-center" style="font-size: 13px;">
-                            Esti autentificat cu un cont de angajat. Comenzile se plaseaza dintr-un cont de client.
-                        </div>
-                    }
-                    else if (currentUser == null)
-                    {
-                        <div class="alert alert-warning text-dark mt-3 p-2 text-center" style="font-size: 13px;">
-                            Navighezi ca <strong>Oaspete</strong>. Te rugam sa te autentifici pentru a plasa comanda.
-                        </div>
-                        <button class="wpf-btn-gold-full mt-2" @onclick='() => Navigation.NavigateTo("login")'>
-                            Logheaza-te pentru comanda
-                        </button>
-                    }
-                    else
-                    {
-                        <button class="wpf-btn-gold-full mt-2" @onclick='() => Navigation.NavigateTo("checkout")'>
-                            Continua spre finalizare
-                        </button>
-                    }
-                }
-            </div>
-        </div>
-    }
-</div>
+            @if (currentUser is not null && currentUser.Role != UserRole.Customer)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mt-3" Dense="true">
+                    You are logged in with a staff account. Orders are placed from a customer account.
+                </MudAlert>
+            }
+            else if (currentUser == null)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mt-3" Dense="true">
+                    You are browsing as a Guest. Please log in to place an order.
+                </MudAlert>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (Cart.Items.Count > 0 && currentUser == null)
+        {
+            <MudButton Href="login" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true">Log in to order</MudButton>
+        }
+        else if (Cart.Items.Count > 0 && currentUser?.Role == UserRole.Customer)
+        {
+            <MudButton Href="checkout" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true">Continue to checkout</MudButton>
+        }
+    </DialogActions>
+</MudDialog>
 
 
 @code {
     private enum MenuViewType { Hub, Categories, Dishes }
 
     private MenuViewType currentView = MenuViewType.Hub;
-    private string currentSectionTitle = "Meniu";
+    private string currentSectionTitle = "Menu";
     private CategoryType? selectedType;
 
     private UserDto? currentUser;
@@ -428,20 +306,42 @@
     private int orderQuantity = 1;
     private bool showCartModal = false;
 
-    // datele din antet pentru client: adresa implicita si ultima comanda nefinalizata
+    // header data for the customer: the default address and the latest unfinished order
     private string? defaultAddress;
     private OrderDto? activeOrder;
 
     private string ShortAddress =>
-        defaultAddress is null ? "Adauga adresa"
+        defaultAddress is null ? "Add an address"
         : defaultAddress.Length <= 24 ? defaultAddress
         : defaultAddress[..24] + "…";
 
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
+    private static readonly DialogOptions DishDialogOptions =
+        new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+
+    private string SectionImage =>
+        currentView == MenuViewType.Categories
+            ? (selectedType == CategoryType.Drinks ? "images/category-drinks.png" : "images/category-food.png")
+            : "images/carol_logo.png";
+
+    private bool IsFiltering => !string.IsNullOrWhiteSpace(searchText) || selectedAllergenIds.Count > 0;
+
+    private bool ShowDishDialog
+    {
+        get => selectedDish is not null;
+        set { if (!value) CloseDishDetails(); }
+    }
+
+    // The menu has no [Authorize], so the router does not wait for the authentication state.
+    // Waiting for it here puts the saved token on the HTTP client before /api/auth/me is called;
+    // otherwise a customer who reloads the page would be shown as a guest.
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         Cart.OnChange += StateHasChanged;
+        if (AuthState is not null) await AuthState;
         currentUser = await AuthClient.GetCurrentUserAsync();
 
         await LoadData();
@@ -463,7 +363,7 @@
         var orders = await OrderClient.GetMyOrdersAsync();
         if (orders.Success && orders.Data is not null)
         {
-            // lista vine ordonata de la cea mai noua; prima nefinalizata este cea urmarita
+            // the list comes ordered from the newest; the first unfinished one is the one being tracked
             activeOrder = orders.Data.FirstOrDefault(o =>
                 o.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled));
         }
@@ -500,7 +400,7 @@
     private async Task NavigateToPopularDishes()
     {
         isLoading = true;
-        currentSectionTitle = "Cele mai populare";
+        currentSectionTitle = "Most popular";
         displayedDishes = await MenuClient.GetPopularDishesAsync(6);
         currentView = MenuViewType.Dishes;
         isLoading = false;
@@ -525,7 +425,7 @@
         {
             currentView = MenuViewType.Hub;
             selectedType = null;
-            currentSectionTitle = "Meniu";
+            currentSectionTitle = "Menu";
         }
     }
 

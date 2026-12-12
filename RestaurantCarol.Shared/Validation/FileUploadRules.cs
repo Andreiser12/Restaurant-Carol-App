@@ -1,21 +1,21 @@
 namespace RestaurantCarol.Shared.Validation;
 
 /// <summary>
-/// Regulile pentru fisierele incarcate pe site (imaginile preparatelor).
-/// Sunt aceleasi in browser (verificare rapida, inainte de trimitere) si pe server
-/// (verificarea care conteaza: browserul poate fi ocolit, de exemplu cu Postman).
+/// The rules for files uploaded to the site (dish images).
+/// They are the same in the browser (quick check, before sending) and on the server
+/// (the check that matters: the browser can be bypassed, for example with Postman).
 /// </summary>
 public static class FileUploadRules
 {
-    /// <summary>Dimensiunea maxima a unui fisier: 12 MB.</summary>
+    /// <summary>The maximum size of a file: 12 MB.</summary>
     public const long MaxFileSizeBytes = 12 * 1024 * 1024;
 
     public const int MaxFileSizeMegabytes = 12;
 
-    /// <summary>Extensiile acceptate (lista alba: orice altceva este respins).</summary>
+    /// <summary>The accepted extensions (allow list: anything else is rejected).</summary>
     public static readonly IReadOnlyList<string> AllowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
 
-    /// <summary>Pentru atributul accept al campului de tip fisier din pagina.</summary>
+    /// <summary>For the accept attribute of the file input in the page.</summary>
     public static string AcceptAttribute => string.Join(",", AllowedExtensions);
 
     public static bool IsAllowedExtension(string fileName) =>

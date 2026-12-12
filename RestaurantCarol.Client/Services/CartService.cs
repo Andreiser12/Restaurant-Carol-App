@@ -4,7 +4,7 @@ namespace RestaurantCarol.Client.Services;
 
 public class CartService
 {
-    /// <summary>Aceeasi limita ca validarea de pe server (OrderItemRequest.Quantity: 1-50).</summary>
+    /// <summary>The same limit as the server validation (OrderItemRequest.Quantity: 1-50).</summary>
     public const int MaxQuantityPerDish = 50;
 
     private readonly List<CartItemDto> _items = new();
@@ -68,7 +68,7 @@ public class CartService
         }
     }
 
-    /// <summary>Inlocuieste continutul cosului (ex: restaurarea cosului dupa o plata anulata).</summary>
+    /// <summary>Replaces the cart content (e.g. restoring the cart after a cancelled payment).</summary>
     public void ReplaceWith(IEnumerable<CartItemDto> items)
     {
         _items.Clear();

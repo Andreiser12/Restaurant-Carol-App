@@ -1,0 +1,30 @@
+@* A centred card with a title, a message and buttons: access denied, page not found, loading. *@
+<MudContainer MaxWidth="MaxWidth.Small" Class="carol-centered">
+    <MudPaper Elevation="8" Class="pa-8 carol-card">
+        <MudStack AlignItems="AlignItems.Center" Spacing="3">
+            <MudImage Src="images/carol_logo.png" Alt="Logo Restaurant Carol" Width="90" Height="90" />
+            @if (Loading)
+            {
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+            }
+            <MudText Typo="Typo.h5" Color="Color.Primary" Align="Align.Center">@Title</MudText>
+            @if (!string.IsNullOrEmpty(Text))
+            {
+                <MudText Align="Align.Center">@Text</MudText>
+            }
+            @if (ChildContent is not null)
+            {
+                <MudStack Row="true" Spacing="2" Justify="Justify.Center" Wrap="Wrap.Wrap">@ChildContent</MudStack>
+            }
+        </MudStack>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public bool Loading { get; set; }
+
+    /// <summary>The buttons shown under the message.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,10 @@
+@* One "label: value" line of a details list (account profile, order summary). *@
+<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Spacing="3" Class="carol-detail-row">
+    <MudText Typo="Typo.body2" Color="Color.Primary">@Label</MudText>
+    <MudText Typo="Typo.body1" Align="Align.Right" HtmlTag="div">@ChildContent</MudText>
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

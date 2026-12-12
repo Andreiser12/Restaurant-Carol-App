@@ -14,7 +14,7 @@ public interface IMenuRepository
     Task<bool> IsDishNameTakenAsync(string name, int excludeDishId);
     Task<int> AddDishAsync(Dish dish);
     Task UpdateDishAsync(Dish dish);
-    /// <returns>Calea fotografiei preparatului sters (sau null).</returns>
+    /// <returns>The photo path of the deleted dish (or null).</returns>
     Task<string?> DeleteDishAsync(int id);
     Task<List<Dish>> GetLowStockDishesAsync(int threshold);
 }

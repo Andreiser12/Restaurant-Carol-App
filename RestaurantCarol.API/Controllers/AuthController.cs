@@ -24,25 +24,25 @@ public class AuthController : ControllerBase
         _activityLog = loggerFactory.CreateLogger(ActivityLog.Category);
     }
 
-    /// <summary>Cheia publica reCAPTCHA, ca pagina sa poata afisa casuta "Nu sunt robot".</summary>
+    /// <summary>The public reCAPTCHA key, so the page can show the "I'm not a robot" box.</summary>
     [HttpGet("captcha")]
     public ActionResult<CaptchaConfigDto> GetCaptchaConfig() =>
         Ok(new CaptchaConfigDto { Enabled = _captcha.IsEnabled, SiteKey = _captcha.SiteKey });
 
     /// <summary>
-    /// Verifica CAPTCHA inainte de autentificare / inregistrare, ca un program automat (bot)
-    /// sa nu poata incerca mii de parole sau crea conturi in masa.
+    /// Checks the CAPTCHA before login / registration, so an automated program (bot)
+    /// cannot try thousands of passwords or create accounts in bulk.
     /// </summary>
     private async Task<IActionResult?> RejectIfCaptchaFailsAsync(string? token, string email)
     {
         if (await _captcha.VerifyAsync(token, HttpContext.Connection.RemoteIpAddress?.ToString()))
             return null;
 
-        _activityLog.LogWarning("CAPTCHA invalid sau lipsa la {Path} pentru {Email}", Request.Path.Value, email);
+        _activityLog.LogWarning("Invalid or missing CAPTCHA on {Path} for {Email}", Request.Path.Value, email);
         return BadRequest(new AuthResponse
         {
             Success = false,
-            Message = "Confirma ca nu esti robot (bifeaza casuta reCAPTCHA) si incearca din nou."
+            Message = "Confirm that you are not a robot (tick the reCAPTCHA box) and try again."
         });
     }
 

@@ -5,7 +5,7 @@ namespace RestaurantCarol.Tests;
 
 public class CartServiceTests
 {
-    private static DishDto Dish(int id, decimal price) => new() { Id = id, Name = $"Preparat {id}", Price = price };
+    private static DishDto Dish(int id, decimal price) => new() { Id = id, Name = $"Dish {id}", Price = price };
 
     [Fact]
     public void AddToCart_SameDishTwice_IncreasesQuantityInsteadOfAddingNewLine()

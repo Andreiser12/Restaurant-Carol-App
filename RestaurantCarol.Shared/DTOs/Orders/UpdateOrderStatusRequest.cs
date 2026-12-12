@@ -5,6 +5,6 @@ namespace RestaurantCarol.Shared.DTOs.Orders;
 
 public class UpdateOrderStatusRequest
 {
-    [EnumDataType(typeof(OrderStatus), ErrorMessage = "Stare invalida.")]
+    [EnumDataType(typeof(OrderStatus), ErrorMessage = "Invalid status.")]
     public OrderStatus Status { get; set; }
 }

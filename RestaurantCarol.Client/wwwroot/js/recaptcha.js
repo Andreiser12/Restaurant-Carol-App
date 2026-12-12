@@ -1,5 +1,5 @@
-// Google reCAPTCHA v2 ("Nu sunt robot"), folosit de componenta Blazor Components/Captcha.razor.
-// Scriptul Google se incarca doar cand o pagina are nevoie de el (login, inregistrare).
+// Google reCAPTCHA v2 ("I'm not a robot"), used by the Blazor component Components/Captcha.razor.
+// The Google script is loaded only when a page needs it (login, register).
 window.carolCaptcha = (function () {
     var loading = null;
 
@@ -11,12 +11,12 @@ window.carolCaptcha = (function () {
             loading = new Promise(function (resolve, reject) {
                 window.carolCaptchaLoaded = function () { resolve(); };
                 var script = document.createElement('script');
-                script.src = 'https://www.google.com/recaptcha/api.js?onload=carolCaptchaLoaded&render=explicit&hl=ro';
+                script.src = 'https://www.google.com/recaptcha/api.js?onload=carolCaptchaLoaded&render=explicit&hl=en';
                 script.async = true;
                 script.defer = true;
                 script.onerror = function () {
                     loading = null;
-                    reject(new Error('reCAPTCHA nu a putut fi incarcat.'));
+                    reject(new Error('reCAPTCHA could not be loaded.'));
                 };
                 document.head.appendChild(script);
             });
@@ -25,7 +25,7 @@ window.carolCaptcha = (function () {
     }
 
     return {
-        // Afiseaza casuta in elementul dat si anunta componenta Blazor la fiecare schimbare a tokenului.
+        // Shows the box in the given element and notifies the Blazor component on every token change.
         render: async function (element, siteKey, dotNetRef) {
             await load();
             return window.grecaptcha.render(element, {
@@ -36,7 +36,7 @@ window.carolCaptcha = (function () {
                 'error-callback': function () { dotNetRef.invokeMethodAsync('OnTokenReceived', null); }
             });
         },
-        // Un token poate fi verificat o singura data: dupa o incercare esuata, casuta trebuie bifata din nou.
+        // A token can be verified only once: after a failed attempt, the box must be ticked again.
         reset: function (widgetId) {
             if (window.grecaptcha && widgetId !== null && widgetId !== undefined) {
                 window.grecaptcha.reset(widgetId);

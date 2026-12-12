@@ -3,9 +3,9 @@ using RestaurantCarol.API.Services;
 namespace RestaurantCarol.Tests;
 
 /// <summary>
-/// Regulile de pret ale unei comenzi (valorile implicite din OrderSettings):
-/// discount 5% pentru client fidel sau comanda de peste 200 lei,
-/// transport 15 lei, gratuit de la 100 lei (dupa discount), 1 punct la fiecare 10 lei.
+/// The pricing rules of an order (the default values of OrderSettings):
+/// 5% discount for a loyal customer or an order over 200 RON,
+/// 15 RON delivery, free from 100 RON (after the discount), 1 point for every 10 RON.
 /// </summary>
 public class OrderPricingCalculatorTests
 {
@@ -47,8 +47,8 @@ public class OrderPricingCalculatorTests
         var quote = _calculator.Calculate(80m, isLoyalCustomer: true);
 
         Assert.Equal(4m, quote.Discount);
-        Assert.StartsWith("Client fidel", quote.DiscountReason);
-        Assert.Equal(15m, quote.DeliveryCost); // 76 lei dupa discount: sub pragul de 100
+        Assert.StartsWith("Loyal customer", quote.DiscountReason);
+        Assert.Equal(15m, quote.DeliveryCost); // 76 RON after the discount: under the 100 threshold
         Assert.Equal(91m, quote.Total);
     }
 
@@ -57,7 +57,7 @@ public class OrderPricingCalculatorTests
     {
         var quote = _calculator.Calculate(300m, isLoyalCustomer: true);
 
-        Assert.Equal(15m, quote.Discount); // 5% o singura data, nu 10%
+        Assert.Equal(15m, quote.Discount); // 5% only once, not 10%
         Assert.Equal(285m, quote.Total);
     }
 
@@ -70,9 +70,9 @@ public class OrderPricingCalculatorTests
     }
 
     [Theory]
-    [InlineData(5, 2)]       // 5 + 15 transport = 20 lei
-    [InlineData(100, 10)]    // 100 lei, transport gratuit
-    [InlineData(149.99, 14)] // 149.99 lei: punctele se rotunjesc in jos
+    [InlineData(5, 2)]       // 5 + 15 delivery = 20 RON
+    [InlineData(100, 10)]    // 100 RON, free delivery
+    [InlineData(149.99, 14)] // 149.99 RON: points are rounded down
     public void PointsToEarn_IsOnePointPerTenLeiOfTotal(decimal foodCost, int expectedPoints)
     {
         var quote = _calculator.Calculate(foodCost, isLoyalCustomer: false);

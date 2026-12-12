@@ -1,94 +1,97 @@
 @*
-    Tabel reutilizabil de comenzi, folosit de paginile client, bucatar, livrator si manager.
-    Fiecare pagina decide ce butoane apar pe rand prin parametrul Actions
-    (un RenderFragment<OrderDto> = o bucata de interfata care primeste comanda curenta).
+    Reusable orders table, used by the customer, chef, delivery driver and manager pages.
+    Every page decides which buttons appear on a row through the Actions parameter
+    (a RenderFragment<OrderDto> = a piece of UI that receives the current order).
+    On narrow screens MudTable shows every row as a card, with the DataLabel of each cell.
 *@
 @if (Orders.Count == 0)
 {
-    <p class="carol-empty">@EmptyText</p>
+    <MudText Class="carol-empty">@EmptyText</MudText>
 }
 else
 {
-    <div class="table-wrap">
-        <table class="carol-table">
-            <caption>@Caption</caption>
-            <thead>
-                <tr>
-                    <th scope="col">Cod</th>
-                    <th scope="col">Plasata</th>
-                    @if (ShowCustomer)
+    <MudTable T="OrderDto" Items="Orders" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm"
+              HorizontalScrollbar="true" aria-label="@Caption" Class="carol-table">
+        <ToolBarContent>
+            <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@Caption</MudText>
+        </ToolBarContent>
+        <HeaderContent>
+            <MudTh>Code</MudTh>
+            <MudTh>Placed</MudTh>
+            @if (ShowCustomer)
+            {
+                <MudTh>Customer</MudTh>
+                <MudTh>Address</MudTh>
+            }
+            <MudTh>Items</MudTh>
+            <MudTh Style="text-align: right">Total</MudTh>
+            <MudTh>Status</MudTh>
+            @if (Actions is not null)
+            {
+                <MudTh>Actions</MudTh>
+            }
+        </HeaderContent>
+        <RowTemplate Context="order">
+            <MudTd DataLabel="Code">
+                <MudText Typo="Typo.subtitle2" Class="carol-nowrap">@order.Code</MudText>
+            </MudTd>
+            <MudTd DataLabel="Placed">
+                <MudStack Spacing="0">
+                    <MudText Typo="Typo.body2">@order.CreatedAt.ToString("dd.MM.yyyy HH:mm")</MudText>
+                    @if (order.EstimatedDelivery.HasValue && !IsFinal(order.Status))
                     {
-                        <th scope="col">Client</th>
-                        <th scope="col">Adresa</th>
+                        <MudText Typo="Typo.caption" HtmlTag="div" Class="mud-text-secondary carol-nowrap">estimated @order.EstimatedDelivery.Value.ToString("HH:mm")</MudText>
                     }
-                    <th scope="col">Produse</th>
-                    <th scope="col" class="num">Total</th>
-                    <th scope="col">Stare</th>
-                    @if (Actions is not null)
+                </MudStack>
+            </MudTd>
+            @if (ShowCustomer)
+            {
+                <MudTd DataLabel="Customer">
+                    <MudStack Spacing="0">
+                        <MudText Typo="Typo.body2">@order.CustomerName</MudText>
+                        @if (!string.IsNullOrEmpty(order.CustomerPhone))
+                        {
+                            <MudLink Href="@($"tel:{order.CustomerPhone}")" Typo="Typo.body2">@order.CustomerPhone</MudLink>
+                        }
+                    </MudStack>
+                </MudTd>
+                <MudTd DataLabel="Address">@order.DeliveryAddress</MudTd>
+            }
+            <MudTd DataLabel="Items">
+                <MudStack Spacing="0">
+                    @foreach (var item in order.Items)
                     {
-                        <th scope="col">Actiuni</th>
+                        <MudText Typo="Typo.body2">@item.Quantity × @item.Name</MudText>
                     }
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var order in Orders)
-                {
-                    <tr @key="order.Id">
-                        <td data-label="Cod" class="order-code"><strong>@order.Code</strong></td>
-                        <td data-label="Plasata">
-                            @order.CreatedAt.ToString("dd.MM.yyyy HH:mm")
-                            @if (order.EstimatedDelivery.HasValue && !IsFinal(order.Status))
-                            {
-                                <br /><small class="text-muted-light">estimat @order.EstimatedDelivery.Value.ToString("HH:mm")</small>
-                            }
-                        </td>
-                        @if (ShowCustomer)
-                        {
-                            <td data-label="Client">
-                                @order.CustomerName
-                                @if (!string.IsNullOrEmpty(order.CustomerPhone))
-                                {
-                                    <br /><a href="tel:@order.CustomerPhone">@order.CustomerPhone</a>
-                                }
-                            </td>
-                            <td data-label="Adresa">@order.DeliveryAddress</td>
-                        }
-                        <td data-label="Produse">
-                            <ul class="order-items">
-                                @foreach (var item in order.Items)
-                                {
-                                    <li>@item.Quantity × @item.Name</li>
-                                }
-                            </ul>
-                        </td>
-                        <td data-label="Total" class="num">
-                            <strong>@order.Total.ToString("0.00") lei</strong>
-                            <br /><small class="text-muted-light">@(order.PaidOnline ? "platita cu cardul" : "plata la livrare")</small>
-                            @if (order.Discount > 0)
-                            {
-                                <br /><small class="text-muted-light">reducere @order.Discount.ToString("0.00")</small>
-                            }
-                            @if (order.DeliveryCost > 0)
-                            {
-                                <br /><small class="text-muted-light">transport @order.DeliveryCost.ToString("0.00")</small>
-                            }
-                        </td>
-                        <td data-label="Stare"><OrderStatusBadge Status="order.Status" /></td>
-                        @if (Actions is not null)
-                        {
-                            <td data-label="Actiuni" class="actions">@Actions(order)</td>
-                        }
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
+                </MudStack>
+            </MudTd>
+            <MudTd DataLabel="Total" Style="text-align: right">
+                <MudStack Spacing="0" AlignItems="AlignItems.End">
+                    <MudText Typo="Typo.subtitle2" Color="Color.Primary" Class="carol-nowrap">@order.Total.ToString("0.00") RON</MudText>
+                    <MudText Typo="Typo.caption" HtmlTag="div" Class="mud-text-secondary carol-nowrap">@(order.PaidOnline ? "paid by card" : "pay on delivery")</MudText>
+                    @if (order.Discount > 0)
+                    {
+                        <MudText Typo="Typo.caption" HtmlTag="div" Class="mud-text-secondary carol-nowrap">discount @order.Discount.ToString("0.00")</MudText>
+                    }
+                    @if (order.DeliveryCost > 0)
+                    {
+                        <MudText Typo="Typo.caption" HtmlTag="div" Class="mud-text-secondary carol-nowrap">delivery @order.DeliveryCost.ToString("0.00")</MudText>
+                    }
+                </MudStack>
+            </MudTd>
+            <MudTd DataLabel="Status"><OrderStatusBadge Status="order.Status" /></MudTd>
+            @if (Actions is not null)
+            {
+                <MudTd DataLabel="Actions">@Actions(order)</MudTd>
+            }
+        </RowTemplate>
+    </MudTable>
 }
 
 @code {
     [Parameter, EditorRequired] public List<OrderDto> Orders { get; set; } = new();
-    [Parameter] public string Caption { get; set; } = "Comenzi";
-    [Parameter] public string EmptyText { get; set; } = "Nu exista comenzi.";
+    [Parameter] public string Caption { get; set; } = "Orders";
+    [Parameter] public string EmptyText { get; set; } = "There are no orders.";
     [Parameter] public bool ShowCustomer { get; set; }
     [Parameter] public RenderFragment<OrderDto>? Actions { get; set; }
 

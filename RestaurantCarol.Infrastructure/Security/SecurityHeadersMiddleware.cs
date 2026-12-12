@@ -3,14 +3,14 @@ using Microsoft.AspNetCore.Http;
 namespace RestaurantCarol.Infrastructure.Security;
 
 /// <summary>
-/// Antete HTTP de securitate adaugate la fiecare raspuns al API-ului:
-///  - X-Content-Type-Options: nosniff  -> browserul nu "ghiceste" tipul fisierului; un fisier
-///    servit ca imagine nu poate fi interpretat ca HTML/JavaScript (protectie XSS).
-///  - Content-Security-Policy          -> raspunsurile API-ului nu pot incarca sau rula nimic
-///    (default-src 'none'); exceptie: pagina Swagger, care are nevoie de scripturile ei.
-///  - X-Frame-Options / frame-ancestors -> nimeni nu poate include API-ul intr-un iframe (clickjacking).
-///  - Referrer-Policy, Permissions-Policy -> nu se trimit adrese catre alte site-uri si
-///    nu se cer camera, microfon sau locatie.
+/// HTTP security headers added to every API response:
+///  - X-Content-Type-Options: nosniff  -> the browser does not "guess" the file type; a file
+///    served as an image cannot be interpreted as HTML/JavaScript (XSS protection).
+///  - Content-Security-Policy          -> API responses cannot load or run anything
+///    (default-src 'none'); exception: the Swagger page, which needs its scripts.
+///  - X-Frame-Options / frame-ancestors -> nobody can put the API in an iframe (clickjacking).
+///  - Referrer-Policy, Permissions-Policy -> no addresses are sent to other sites and
+///    camera, microphone or location are never requested.
 /// </summary>
 public class SecurityHeadersMiddleware
 {
@@ -34,7 +34,7 @@ public class SecurityHeadersMiddleware
         if (!context.Request.Path.StartsWithSegments("/swagger"))
             headers["Content-Security-Policy"] = ApiPolicy;
 
-        // HSTS: browserul va folosi doar HTTPS pentru API (are sens doar pe o conexiune HTTPS).
+        // HSTS: the browser will use only HTTPS for the API (it only makes sense on an HTTPS connection).
         if (context.Request.IsHttps)
             headers["Strict-Transport-Security"] = "max-age=31536000";
 

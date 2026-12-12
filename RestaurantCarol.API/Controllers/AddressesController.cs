@@ -8,8 +8,8 @@ using RestaurantCarol.Shared.DTOs.Orders;
 namespace RestaurantCarol.API.Controllers;
 
 /// <summary>
-/// Adresele de livrare ale clientului logat. Id-ul utilizatorului se ia mereu din
-/// token (User.GetUserId()), niciodata din cerere.
+/// The delivery addresses of the logged-in customer. The user id is always taken from
+/// the token (User.GetUserId()), never from the request.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]

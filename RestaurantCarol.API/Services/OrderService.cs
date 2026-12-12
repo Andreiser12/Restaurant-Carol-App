@@ -20,7 +20,7 @@ public class OrderService
     private readonly IPaymentGateway _payments;
     private readonly ILogger _activityLog;
 
-    /// <summary>Moneda platilor online (codul ISO, cu litere mici, cum il cere Stripe).</summary>
+    /// <summary>The currency of online payments (the ISO code, in lower case, as Stripe requires).</summary>
     private const string Currency = "ron";
 
     public OrderService(IOrderRepository orderRepository, IMenuRepository menuRepository,
@@ -39,14 +39,14 @@ public class OrderService
 
     // ------------------------------------------------------------------ client
 
-    /// <summary>Calculeaza costurile fara sa plaseze comanda (pentru pagina de checkout).</summary>
+    /// <summary>Computes the costs without placing the order (for the checkout page).</summary>
     public async Task<OrderQuoteDto> QuoteAsync(int userId, IEnumerable<OrderItemRequest> items)
     {
         var lines = await BuildLinesAsync(items);
         return await CalculateAsync(userId, lines);
     }
 
-    /// <summary>Comanda cu plata numerar, la livrare.</summary>
+    /// <summary>Order paid in cash, on delivery.</summary>
     public async Task<OrderDto> PlaceOrderAsync(int userId, PlaceOrderRequest request)
     {
         var lines = await BuildLinesAsync(request.Items);
@@ -55,12 +55,12 @@ public class OrderService
         return await GetForCustomerAsync(userId, orderId);
     }
 
-    // ------------------------------------------------------------------ plata online (Stripe)
+    // ------------------------------------------------------------------ online payment (Stripe)
 
     /// <summary>
-    /// Pasul 1: verifica cosul si adresa, calculeaza totalul pe server si creeaza pagina de plata.
-    /// Comanda NU se salveaza inca: se salveaza abia dupa ce plata este confirmata (pasul 2).
-    /// Produsele si adresa se pastreaza pe sesiunea de plata (metadata).
+    /// Step 1: checks the cart and the address, computes the total on the server and creates the payment page.
+    /// The order is NOT saved yet: it is saved only after the payment is confirmed (step 2).
+    /// The items and the address are kept on the payment session (metadata).
     /// </summary>
     public async Task<string> StartOnlinePaymentAsync(int userId, string customerEmail, PlaceOrderRequest request, string clientBaseUrl)
     {
@@ -69,12 +69,12 @@ public class OrderService
         var lines = await BuildLinesAsync(request.Items);
         var addresses = await _addressRepository.GetForUserAsync(userId);
         if (!addresses.Any(a => a.Id == request.AddressId))
-            throw new ValidationBadRequestException("Adresa de livrare aleasa nu exista.");
+            throw new ValidationBadRequestException("The selected delivery address does not exist.");
 
-        // Verificam stocul inainte de plata, ca sa nu incasam bani pentru o comanda imposibila.
+        // The stock is checked before paying, so money is not taken for an impossible order.
         var outOfStock = lines.FirstOrDefault(l => l.Dish.PortionSize * l.Quantity > l.Dish.TotalStock);
         if (outOfStock is not null)
-            throw new ValidationBadRequestException($"Stoc insuficient pentru '{outOfStock.Dish.Name}'.");
+            throw new ValidationBadRequestException($"Insufficient stock for '{outOfStock.Dish.Name}'.");
 
         var quote = await CalculateAsync(userId, lines);
         var baseUrl = clientBaseUrl.TrimEnd('/');
@@ -82,9 +82,9 @@ public class OrderService
         var session = await _payments.CreateCheckoutSessionAsync(new PaymentRequest(
             Amount: quote.Total,
             Currency: Currency,
-            Description: $"Comanda Restaurant Carol ({lines.Sum(l => l.Quantity)} produse)",
+            Description: $"Restaurant Carol order ({lines.Sum(l => l.Quantity)} items)",
             CustomerEmail: customerEmail,
-            // {CHECKOUT_SESSION_ID} este inlocuit de Stripe cu id-ul real al sesiunii.
+            // {CHECKOUT_SESSION_ID} is replaced by Stripe with the real session id.
             SuccessUrl: $"{baseUrl}/checkout/success?session_id={{CHECKOUT_SESSION_ID}}",
             CancelUrl: $"{baseUrl}/checkout?payment=canceled",
             Metadata: new Dictionary<string, string>
@@ -94,16 +94,16 @@ public class OrderService
                 ["items"] = string.Join(",", lines.Select(l => $"{l.Dish.Id}x{l.Quantity}"))
             }));
 
-        _activityLog.LogInformation("Plata online inceputa: {Email}, {Total} lei, sesiunea {SessionId}",
+        _activityLog.LogInformation("Online payment started: {Email}, {Total} RON, session {SessionId}",
             customerEmail, quote.Total, session.Id);
 
-        return session.Url ?? throw new InvalidOperationException("Stripe nu a intors adresa paginii de plata.");
+        return session.Url ?? throw new InvalidOperationException("Stripe did not return the payment page address.");
     }
 
     /// <summary>
-    /// Pasul 2: clientul s-a intors de pe pagina Stripe. Verificam plata DIRECT la Stripe
-    /// (adresa din browser poate fi scrisa de oricine) si abia apoi salvam comanda.
-    /// Apelul este idempotent: confirmarea repetata a aceleiasi plati intoarce aceeasi comanda.
+    /// Step 2: the customer came back from the Stripe page. The payment is checked DIRECTLY with Stripe
+    /// (the address in the browser can be written by anyone) and only then is the order saved.
+    /// The call is idempotent: confirming the same payment again returns the same order.
     /// </summary>
     public async Task<OrderDto> ConfirmOnlinePaymentAsync(int userId, string sessionId)
     {
@@ -114,10 +114,10 @@ public class OrderService
 
         var session = await _payments.GetSessionAsync(sessionId);
         if (session is null || session.Metadata.GetValueOrDefault("userId") != userId.ToString())
-            throw new ItemNotFoundException("Plata nu a fost gasita.");
+            throw new ItemNotFoundException("The payment was not found.");
 
         if (!session.IsPaid)
-            throw new ValidationBadRequestException("Plata nu a fost finalizata.");
+            throw new ValidationBadRequestException("The payment was not completed.");
 
         try
         {
@@ -126,54 +126,54 @@ public class OrderService
             var quote = await CalculateAsync(userId, lines);
 
             if (quote.Total != session.AmountTotal)
-                throw new ValidationBadRequestException("Preturile s-au schimbat in timpul platii.");
+                throw new ValidationBadRequestException("The prices changed during the payment.");
 
             var orderId = await SaveOrderAsync(userId, request.AddressId, lines, quote, sessionId);
-            _activityLog.LogInformation("Plata online confirmata: utilizatorul {UserId}, {Total} lei, comanda {OrderId}",
+            _activityLog.LogInformation("Online payment confirmed: user {UserId}, {Total} RON, order {OrderId}",
                 userId, session.AmountTotal, orderId);
             return await GetForCustomerAsync(userId, orderId);
         }
         catch (SqlException ex) when (ex.Number is SqlErrorCodes.UniqueIndexViolation or SqlErrorCodes.UniqueConstraintViolation)
         {
-            // Doua confirmari simultane: a doua s-a lovit de indexul unic pe IdPlataStripe.
+            // Two simultaneous confirmations: the second one hit the unique index on StripePaymentId.
             var orderId = await _orderRepository.GetOrderIdByPaymentAsync(sessionId)
-                ?? throw new InvalidOperationException("Conflict la salvarea comenzii platite.", ex);
+                ?? throw new InvalidOperationException("Conflict while saving the paid order.", ex);
             return await GetForCustomerAsync(userId, orderId);
         }
         catch (BadRequestException ex)
         {
-            // Banii au fost incasati, dar comanda nu se poate crea (stoc epuizat, pret schimbat...):
-            // returnam automat plata, ca clientul sa nu plateasca pentru nimic.
+            // The money was taken, but the order cannot be created (out of stock, price changed...):
+            // the payment is refunded automatically, so the customer does not pay for nothing.
             await _payments.RefundAsync(sessionId);
-            _activityLog.LogWarning("Plata online returnata: utilizatorul {UserId}, sesiunea {SessionId}, motiv: {Reason}",
+            _activityLog.LogWarning("Online payment refunded: user {UserId}, session {SessionId}, reason: {Reason}",
                 userId, sessionId, ex.Message);
-            throw new ValidationBadRequestException($"{ex.Message} Plata a fost returnata integral pe card.");
+            throw new ValidationBadRequestException($"{ex.Message} The payment was fully refunded to the card.");
         }
     }
 
     private void EnsurePaymentsConfigured()
     {
         if (!_payments.IsConfigured)
-            throw new ValidationBadRequestException("Plata online nu este disponibila momentan. Alege plata la livrare.");
+            throw new ValidationBadRequestException("Online payment is not available at the moment. Choose cash on delivery.");
     }
 
     private static PlaceOrderRequest ParsePaymentMetadata(IReadOnlyDictionary<string, string> metadata)
     {
         if (!int.TryParse(metadata.GetValueOrDefault("addressId"), out var addressId))
-            throw new ValidationBadRequestException("Datele platii sunt incomplete.");
+            throw new ValidationBadRequestException("The payment data is incomplete.");
 
         var items = new List<OrderItemRequest>();
         foreach (var part in (metadata.GetValueOrDefault("items") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
         {
             var pieces = part.Split('x');
             if (pieces.Length != 2 || !int.TryParse(pieces[0], out var dishId) || !int.TryParse(pieces[1], out var quantity))
-                throw new ValidationBadRequestException("Datele platii sunt incomplete.");
+                throw new ValidationBadRequestException("The payment data is incomplete.");
             items.Add(new OrderItemRequest { DishId = dishId, Quantity = quantity });
         }
         return new PlaceOrderRequest { AddressId = addressId, Items = items };
     }
 
-    /// <summary>Salveaza comanda (si rezerva stocul) intr-o singura tranzactie, in procedura stocata.</summary>
+    /// <summary>Saves the order (and reserves the stock) in a single transaction, in the stored procedure.</summary>
     private async Task<int> SaveOrderAsync(int userId, int addressId, List<OrderLine> lines, OrderQuoteDto quote, string? paymentId)
     {
         var order = new Order
@@ -199,11 +199,11 @@ public class OrderService
         }
         catch (SqlException ex) when (ex.Number == SqlErrorCodes.AddressNotOwned)
         {
-            throw new ValidationBadRequestException("Adresa de livrare aleasa nu exista.");
+            throw new ValidationBadRequestException("The selected delivery address does not exist.");
         }
 
-        _activityLog.LogInformation("Comanda plasata: {Code}, utilizatorul {UserId}, {Total} lei, plata {Payment}",
-            order.Code, userId, quote.Total, paymentId is null ? "la livrare" : "online");
+        _activityLog.LogInformation("Order placed: {Code}, user {UserId}, {Total} RON, payment {Payment}",
+            order.Code, userId, quote.Total, paymentId is null ? "on delivery" : "online");
         return order.Id;
     }
 
@@ -213,37 +213,37 @@ public class OrderService
     public async Task<OrderDto> GetForCustomerAsync(int userId, int orderId)
     {
         var order = await _orderRepository.GetByIdAsync(orderId);
-        // Comanda altui client => 404 (nu 403), ca sa nu confirmam ca exista.
+        // Another customer's order => 404 (not 403), so its existence is not confirmed.
         if (order == null || order.UserId != userId)
-            throw new ItemNotFoundException("Comanda nu exista.");
+            throw new ItemNotFoundException("The order does not exist.");
         return DtoMapper.ToDto(order);
     }
 
-    /// <summary>Clientul isi poate anula comanda doar pana pleaca spre el.</summary>
+    /// <summary>The customer can cancel the order only until it leaves for them.</summary>
     public async Task<OrderDto> CancelByCustomerAsync(int userId, int orderId)
     {
         var order = await _orderRepository.GetByIdAsync(orderId);
         if (order == null || order.UserId != userId)
-            throw new ItemNotFoundException("Comanda nu exista.");
+            throw new ItemNotFoundException("The order does not exist.");
 
         if (order.Status is not (OrderStatus.Registered or OrderStatus.Preparing))
-            throw new ValidationBadRequestException("Comanda nu mai poate fi anulata: a plecat deja sau este finalizata.");
+            throw new ValidationBadRequestException("The order can no longer be cancelled: it has already left or is finished.");
 
         await _orderRepository.UpdateStatusAsync(orderId, OrderStatus.Cancelled);
         await RefundIfPaidOnlineAsync(order);
         return await GetForCustomerAsync(userId, orderId);
     }
 
-    /// <summary>O comanda platita cu cardul si apoi anulata isi primeste banii inapoi.</summary>
+    /// <summary>An order paid by card and then cancelled gets its money back.</summary>
     private async Task RefundIfPaidOnlineAsync(Order order)
     {
         if (order.PaymentId is null || !_payments.IsConfigured) return;
 
         await _payments.RefundAsync(order.PaymentId);
-        _activityLog.LogInformation("Plata returnata pentru comanda anulata {Code} ({Total} lei)", order.Code, order.Total);
+        _activityLog.LogInformation("Payment refunded for cancelled order {Code} ({Total} RON)", order.Code, order.Total);
     }
 
-    // ------------------------------------------------------------------ angajati
+    // ------------------------------------------------------------------ staff
 
     public async Task<List<OrderDto>> GetAllAsync(bool activeOnly) =>
         (await _orderRepository.GetAllAsync(activeOnly)).Select(DtoMapper.ToDto).ToList();
@@ -252,15 +252,15 @@ public class OrderService
         (await _orderRepository.GetOutForDeliveryAsync()).Select(DtoMapper.ToDto).ToList();
 
     /// <summary>
-    /// Fluxul comenzii in bucatarie:
-    ///   Inregistrata -> Se pregateste -> A plecat la client  (bucatar sau manager)
-    ///   orice stare nefinala -> Anulata                       (doar manager)
-    /// Livrarea (-> Livrata) se confirma separat, de catre livrator.
+    /// The order flow in the kitchen:
+    ///   Registered -> Preparing -> Out for delivery  (chef or manager)
+    ///   any non-final state -> Cancelled              (manager only)
+    /// Delivery (-> Delivered) is confirmed separately, by the delivery driver.
     /// </summary>
     public async Task<OrderDto> ChangeStatusByStaffAsync(int orderId, OrderStatus newStatus, bool isManager)
     {
         var order = await _orderRepository.GetByIdAsync(orderId)
-            ?? throw new ItemNotFoundException("Comanda nu exista.");
+            ?? throw new ItemNotFoundException("The order does not exist.");
 
         bool allowed = (order.Status, newStatus) switch
         {
@@ -271,7 +271,7 @@ public class OrderService
         };
 
         if (!allowed)
-            throw new ValidationBadRequestException("Schimbarea de stare nu este permisa.");
+            throw new ValidationBadRequestException("This status change is not allowed.");
 
         await _orderRepository.UpdateStatusAsync(orderId, newStatus);
         if (newStatus == OrderStatus.Cancelled)
@@ -279,26 +279,26 @@ public class OrderService
         return DtoMapper.ToDto((await _orderRepository.GetByIdAsync(orderId))!);
     }
 
-    /// <summary>Livratorul confirma livrarea. Stocul a fost deja rezervat la plasarea comenzii.</summary>
+    /// <summary>The delivery driver confirms the delivery. The stock was already reserved when the order was placed.</summary>
     public async Task<OrderDto> ConfirmDeliveryAsync(int orderId)
     {
         var order = await _orderRepository.GetByIdAsync(orderId)
-            ?? throw new ItemNotFoundException("Comanda nu exista.");
+            ?? throw new ItemNotFoundException("The order does not exist.");
 
         if (order.Status != OrderStatus.OutForDelivery)
-            throw new ValidationBadRequestException("Doar comenzile plecate la client pot fi marcate ca livrate.");
+            throw new ValidationBadRequestException("Only orders that are out for delivery can be marked as delivered.");
 
         await _orderRepository.UpdateStatusAsync(orderId, OrderStatus.Delivered);
         return DtoMapper.ToDto((await _orderRepository.GetByIdAsync(orderId))!);
     }
 
-    // ------------------------------------------------------------------ calcule
+    // ------------------------------------------------------------------ calculations
 
     private sealed record OrderLine(Dish Dish, int Quantity);
 
     /// <summary>
-    /// Transforma produsele cerute in linii de comanda cu preturile din baza de date.
-    /// Acelasi preparat trimis de doua ori se cumuleaza intr-o singura linie.
+    /// Turns the requested items into order lines with the prices from the database.
+    /// The same dish sent twice is merged into a single line.
     /// </summary>
     private async Task<List<OrderLine>> BuildLinesAsync(IEnumerable<OrderItemRequest> items)
     {
@@ -306,23 +306,23 @@ public class OrderService
         foreach (var item in items)
         {
             if (item.Quantity <= 0)
-                throw new ValidationBadRequestException("Cantitatea trebuie sa fie pozitiva.");
+                throw new ValidationBadRequestException("The quantity must be positive.");
             quantities[item.DishId] = quantities.GetValueOrDefault(item.DishId) + item.Quantity;
         }
 
         if (quantities.Count == 0)
-            throw new ValidationBadRequestException("Cosul este gol.");
+            throw new ValidationBadRequestException("The cart is empty.");
 
-        // O singura interogare pentru tot meniul, apoi cautare in Dictionary (O(1) per produs).
+        // A single query for the whole menu, then a Dictionary lookup (O(1) per item).
         var menu = (await _menuRepository.GetDishesAsync()).ToDictionary(d => d.Id);
 
         var lines = new List<OrderLine>();
         foreach (var (dishId, quantity) in quantities)
         {
             if (!menu.TryGetValue(dishId, out var dish))
-                throw new ValidationBadRequestException($"Preparatul cu id {dishId} nu mai exista in meniu.");
+                throw new ValidationBadRequestException($"The dish with id {dishId} is no longer on the menu.");
             if (quantity > 50)
-                throw new ValidationBadRequestException($"Poti comanda cel mult 50 de portii din '{dish.Name}'.");
+                throw new ValidationBadRequestException($"You can order at most 50 portions of '{dish.Name}'.");
             lines.Add(new OrderLine(dish, quantity));
         }
         return lines;
@@ -337,9 +337,9 @@ public class OrderService
     }
 
     /// <summary>
-    /// Cod unic, greu de ghicit: RC-yyMMdd-XXXXXX (6 caractere hexazecimale aleatoare,
-    /// generate criptografic). Coloana are constrangere UNIQUE, deci o coliziune
-    /// (sansa de 1 la ~16 milioane pe zi) ar fi respinsa de baza de date.
+    /// A unique code that is hard to guess: RC-yyMMdd-XXXXXX (6 random hexadecimal characters,
+    /// generated cryptographically). The column has a UNIQUE constraint, so a collision
+    /// (a chance of 1 in ~16 million per day) would be rejected by the database.
     /// </summary>
     private static string GenerateOrderCode() =>
         $"RC-{DateTime.Now:yyMMdd}-{RandomNumberGenerator.GetHexString(6)}";

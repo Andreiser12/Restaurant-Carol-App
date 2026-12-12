@@ -1,0 +1,12 @@
+@* The result of the last action on a page: green for success, red for an error. *@
+@if (!string.IsNullOrEmpty(Text))
+{
+    <MudAlert Severity="@(IsError ? Severity.Error : Severity.Success)" Class="mb-4"
+              ShowCloseIcon="true" CloseIconClicked="() => TextChanged.InvokeAsync(null)">@Text</MudAlert>
+}
+
+@code {
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public EventCallback<string?> TextChanged { get; set; }
+    [Parameter] public bool IsError { get; set; }
+}

@@ -6,14 +6,14 @@ using RestaurantCarol.Domain.Interfaces;
 namespace RestaurantCarol.Gateway.Captcha;
 
 /// <summary>
-/// Google reCAPTCHA v2 (casuta "Nu sunt robot").
+/// Google reCAPTCHA v2 (the "I'm not a robot" box).
 ///
-/// Configurare (appsettings.json, sectiunea "Recaptcha"):
-///   SiteKey / SecretKey - implicit sunt cheile oficiale de TEST de la Google, care accepta orice
-///   raspuns si afiseaza mesajul "doar pentru testare". Pentru chei reale: google.com/recaptcha/admin
-///   (tip "Challenge (v2)", domeniu "localhost"), iar cheia secreta se pune in user-secrets:
+/// Configuration (appsettings.json, "Recaptcha" section):
+///   SiteKey / SecretKey - by default Google's official TEST keys, which accept any
+///   answer and show the message "for testing purposes only". For real keys: google.com/recaptcha/admin
+///   (type "Challenge (v2)", domain "localhost"); the keys go in user secrets:
 ///     dotnet user-secrets set "Recaptcha:SecretKey" "..." --project RestaurantCarol.API
-///   Enabled - false dezactiveaza verificarea (ex: pentru teste automate).
+///   Enabled - false disables the check (e.g. for automated tests).
 /// </summary>
 public class RecaptchaVerifier : ICaptchaVerifier
 {
@@ -26,7 +26,7 @@ public class RecaptchaVerifier : ICaptchaVerifier
     {
         _http = http;
         var section = configuration.GetSection("Recaptcha");
-        IsEnabled = !bool.TryParse(section["Enabled"], out var enabled) || enabled; // implicit: activat
+        IsEnabled = !bool.TryParse(section["Enabled"], out var enabled) || enabled; // enabled by default
         SiteKey = section["SiteKey"] ?? string.Empty;
         _secretKey = section["SecretKey"] ?? string.Empty;
     }
@@ -57,7 +57,7 @@ public class RecaptchaVerifier : ICaptchaVerifier
         }
         catch (HttpRequestException)
         {
-            return false; // Google indisponibil: mai bine refuzam decat sa lasam botii sa treaca
+            return false; // Google unavailable: better to refuse than to let bots through
         }
         catch (TaskCanceledException)
         {

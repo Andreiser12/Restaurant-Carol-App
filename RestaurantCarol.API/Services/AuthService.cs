@@ -32,15 +32,15 @@ public class AuthService : IAuthService
 
         var user = await _userRepository.GetByEmailAsync(NormalizeEmail(request.Email));
 
-        // Acelasi mesaj pentru "email inexistent" si "parola gresita": altfel un atacator
-        // ar putea afla ce adrese de email au cont pe site.
+        // The same message for "unknown email" and "wrong password": otherwise an attacker
+        // could find out which email addresses have an account on the site.
         if (user == null || !_passwordHasher.Verify(request.Password, user.PasswordHash))
         {
-            _activityLog.LogWarning("Autentificare esuata pentru {Email}", NormalizeEmail(request.Email));
+            _activityLog.LogWarning("Failed login for {Email}", NormalizeEmail(request.Email));
             return Fail("Invalid email or password.");
         }
 
-        _activityLog.LogInformation("Autentificare reusita: {Email} ({Role})", user.Email, user.Role);
+        _activityLog.LogInformation("Successful login: {Email} ({Role})", user.Email, user.Role);
 
         return new AuthResponse
         {
@@ -66,14 +66,14 @@ public class AuthService : IAuthService
             Email = email,
             PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim(),
             PasswordHash = _passwordHasher.Hash(request.Password),
-            // Rolul este fixat pe server. Conturile de angajat (bucatar, livrator, manager)
-            // nu se pot crea prin inregistrarea publica.
+            // The role is fixed on the server. Staff accounts (chef, delivery driver, manager)
+            // cannot be created through public registration.
             Role = UserRole.Customer,
             LoyaltyPoints = 0
         };
 
         newUser.Id = await _userRepository.CreateUserAsync(newUser);
-        _activityLog.LogInformation("Cont nou de client creat: {Email} (id {UserId})", newUser.Email, newUser.Id);
+        _activityLog.LogInformation("New customer account created: {Email} (id {UserId})", newUser.Email, newUser.Id);
 
         return new AuthResponse
         {

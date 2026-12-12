@@ -1,21 +1,22 @@
 # =====================================================================
-# Reguli de acces pentru API (format Apache mod_rewrite), aplicate la pornire
-# prin middleware-ul ASP.NET Core Rewrite (AddApacheModRewrite).
-# [F] = Forbidden (403), [NC] = fara diferenta intre litere mari si mici
+# Access rules for the API (Apache mod_rewrite format), applied at startup
+# through the ASP.NET Core Rewrite middleware (AddApacheModRewrite).
+# [F] = Forbidden (403), [NC] = No Case (upper and lower case are treated the same)
+# [.] = a dot (\. is not used: the ASP.NET parser removes the backslash)
 # =====================================================================
 RewriteEngine On
 
-# 1. Fisiere si foldere ascunse (.git, .env, .htaccess insusi)
+# 1. Hidden files and folders (.git, .env, .htaccess itself)
 RewriteRule (^|/)[.] - [F]
 
-# 2. In folderul uploads se pot citi DOAR imagini (orice alt fisier ajuns acolo este blocat)
+# 2. Only images can be read from the uploads folder (any other file that ends up there is blocked)
 RewriteCond %{REQUEST_URI} ^/uploads/ [NC]
 RewriteCond %{REQUEST_URI} ![.](jpg|jpeg|png|webp)$ [NC]
 RewriteRule .* - [F]
 
-# 3. Jurnalele de activitate nu sunt publice (managerul le citeste prin pagina /logs)
+# 3. The activity logs are not public (the manager reads them through the /logs page)
 RewriteRule ^/?logs(/|$) - [F,NC]
 
-# 4. Fisierele de configurare si cod nu sunt niciodata servite (exceptie: descrierea Swagger a API-ului)
+# 4. Configuration and code files are never served (exception: the Swagger description of the API)
 RewriteCond %{REQUEST_URI} !^/swagger/ [NC]
 RewriteRule [.](json|config|cs|csproj|sql|bak|log)$ - [F,NC]

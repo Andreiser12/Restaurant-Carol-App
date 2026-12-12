@@ -3,35 +3,24 @@
         <Found Context="routeData">
             <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
                 <NotAuthorized>
-                    <div class="auth-denied-container">
-                        <div class="auth-denied-card">
-                            <h2>Acces interzis</h2>
-                            <p>Contul tau nu are acces la aceasta pagina, sau nu esti autentificat.</p>
-                            <div class="d-flex gap-3 justify-content-center mt-3">
-                                <a href="login" class="btn-gold-action">Autentifica-te</a>
-                                <a href="./" class="btn-dark-action">Pagina de start</a>
-                            </div>
-                        </div>
-                    </div>
+                    <MessagePanel Title="Access denied"
+                                  Text="Your account does not have access to this page, or you are not logged in.">
+                        <MudButton Href="login" Variant="Variant.Filled" Color="Color.Primary">Log in</MudButton>
+                        <MudButton Href="./" Variant="Variant.Outlined" Color="Color.Primary">Home page</MudButton>
+                    </MessagePanel>
                 </NotAuthorized>
                 <Authorizing>
-                    <div class="auth-denied-container">
-                        <p class="text-gold">Se verifica autentificarea...</p>
-                    </div>
+                    <MessagePanel Title="Checking the authentication..." Loading="true" />
                 </Authorizing>
             </AuthorizeRouteView>
             <FocusOnNavigate RouteData="@routeData" Selector="h1" />
         </Found>
         <NotFound>
-            <PageTitle>Pagina nu exista</PageTitle>
+            <PageTitle>Page not found</PageTitle>
             <LayoutView Layout="@typeof(MainLayout)">
-                <div class="auth-denied-container">
-                    <div class="auth-denied-card">
-                        <h2>Pagina nu exista</h2>
-                        <p>Adresa ceruta nu exista pe site.</p>
-                        <a href="./" class="btn-gold-action mt-3">Pagina de start</a>
-                    </div>
-                </div>
+                <MessagePanel Title="Page not found" Text="The requested address does not exist on the site.">
+                    <MudButton Href="./" Variant="Variant.Filled" Color="Color.Primary">Home page</MudButton>
+                </MessagePanel>
             </LayoutView>
         </NotFound>
     </Router>

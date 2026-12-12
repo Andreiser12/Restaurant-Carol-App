@@ -1,16 +1,16 @@
 namespace RestaurantCarol.Web;
 
 /// <summary>
-/// Antetele HTTP de securitate ale site-ului (verificate de extensia Security Headers Inspector):
-///  - Content-Security-Policy: de unde are voie pagina sa incarce scripturi, stiluri, imagini si date.
-///    Scripturi: doar ale site-ului + Google reCAPTCHA; 'wasm-unsafe-eval' e necesar pentru Blazor WebAssembly.
-///    Date si imagini: site-ul si API-ul local. frame-ancestors 'none': pagina nu poate fi pusa intr-un iframe.
-///  - Strict-Transport-Security (HSTS): browserul va folosi doar HTTPS pentru acest site, un an.
-///  - X-Frame-Options: DENY (acelasi lucru ca frame-ancestors, pentru browserele vechi) - impotriva clickjacking.
-///  - X-Content-Type-Options: nosniff - browserul nu ghiceste tipul fisierelor.
-///  - Referrer-Policy - catre alte site-uri se trimite doar domeniul, nu adresa completa a paginii.
-///  - Permissions-Policy - site-ul nu foloseste camera, microfonul sau locatia.
-///  - Cross-Origin-Opener-Policy - alte ferestre deschise nu pot controla pagina.
+/// The site's HTTP security headers (checked by the Security Headers Inspector extension):
+///  - Content-Security-Policy: where the page may load scripts, styles, images and data from.
+///    Scripts: only the site's own + Google reCAPTCHA; 'wasm-unsafe-eval' is required by Blazor WebAssembly.
+///    Data and images: the site and the local API. frame-ancestors 'none': the page cannot be put in an iframe.
+///  - Strict-Transport-Security (HSTS): the browser will use only HTTPS for this site, for a year.
+///  - X-Frame-Options: DENY (the same as frame-ancestors, for old browsers) - against clickjacking.
+///  - X-Content-Type-Options: nosniff - the browser does not guess the file type.
+///  - Referrer-Policy - only the domain is sent to other sites, not the full page address.
+///  - Permissions-Policy - the site does not use the camera, microphone or location.
+///  - Cross-Origin-Opener-Policy - other open windows cannot control the page.
 /// </summary>
 public class SiteSecurityHeadersMiddleware
 {
@@ -41,7 +41,7 @@ public class SiteSecurityHeadersMiddleware
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
         headers["Cross-Origin-Opener-Policy"] = "same-origin";
 
-        // HSTS are sens doar pe HTTPS (browserele il ignora pe HTTP).
+        // HSTS only makes sense on HTTPS (browsers ignore it on HTTP).
         if (context.Request.IsHttps)
             headers["Strict-Transport-Security"] = "max-age=31536000";
 

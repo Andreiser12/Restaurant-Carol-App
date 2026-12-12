@@ -2,9 +2,9 @@ namespace RestaurantCarol.Shared.DTOs.Menu;
 
 public class ImageUploadResult
 {
-    /// <summary>Numele fisierului salvat pe server; se pune in DishUpsertRequest.ImageFileName.</summary>
+    /// <summary>The name of the file saved on the server; it goes into DishUpsertRequest.ImageFileName.</summary>
     public string FileName { get; set; } = string.Empty;
 
-    /// <summary>Adresa completa a imaginii, pentru previzualizare.</summary>
+    /// <summary>The full address of the image, for preview.</summary>
     public string Url { get; set; } = string.Empty;
 }

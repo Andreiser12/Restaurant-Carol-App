@@ -8,13 +8,13 @@ using RestaurantCarol.Shared.DTOs.Orders;
 namespace RestaurantCarol.API.Mapping;
 
 /// <summary>
-/// Conversia dintre entitatile din Domain si DTO-urile trimise clientului.
+/// Conversion between the Domain entities and the DTOs sent to the client.
 ///
-/// Enum-urile se convertesc explicit, valoare cu valoare. Un cast de tipul
-/// (SharedEnums.UserRole)domainRole ar copia doar numarul din spate (0, 1, 2, 3):
-/// daca cineva ar schimba ordinea valorilor intr-unul din enum-uri, rolurile s-ar
-/// amesteca fara nicio eroare de compilare. Cu switch, compilatorul avertizeaza
-/// daca lipseste un caz, iar o valoare necunoscuta arunca exceptie.
+/// Enums are converted explicitly, value by value. A cast such as
+/// (SharedEnums.UserRole)domainRole would copy only the underlying number (0, 1, 2, 3):
+/// if someone changed the order of the values in one of the enums, the roles would
+/// get mixed up without any compile error. With a switch, the compiler warns
+/// if a case is missing, and an unknown value throws an exception.
 /// </summary>
 public static class DtoMapper
 {

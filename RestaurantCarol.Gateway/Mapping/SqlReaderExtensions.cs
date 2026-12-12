@@ -3,9 +3,9 @@ using Microsoft.Data.SqlClient;
 namespace RestaurantCarol.Gateway.Mapping;
 
 /// <summary>
-/// Metode ajutatoare pentru citirea coloanelor care pot fi NULL.
-/// In SQL, NULL inseamna "lipsa valorii"; in C# ii corespunde null pentru
-/// tipurile referinta (string) si Nullable&lt;T&gt; (int?, decimal?) pentru tipurile valoare.
+/// Helper methods for reading columns that can be NULL.
+/// In SQL, NULL means "no value"; in C# it corresponds to null for
+/// reference types (string) and Nullable&lt;T&gt; (int?, decimal?) for value types.
 /// </summary>
 internal static class SqlReaderExtensions
 {

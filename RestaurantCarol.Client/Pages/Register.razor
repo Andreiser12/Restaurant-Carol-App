@@ -4,89 +4,46 @@
 
 <PageTitle>Register - Restaurant Carol</PageTitle>
 
-<div class="restaurant-background-page">
-    <header class="restaurant-header">
-        <img src="images/carol_logo.png" alt="Carol Logo Left" class="restaurant-logo" />
+<MudContainer MaxWidth="MaxWidth.Medium" Class="carol-background-page">
+    <BrandHeader />
 
-        <div class="restaurant-header-text">
-            <h1>Restaurant Carol</h1>
-            <p>European Cuisine Restaurant</p>
-        </div>
-
-        <img src="images/carol_logo.png" alt="Carol Logo Right" class="restaurant-logo" />
-    </header>
-
-    <div class="carol-card">
-        <h2>Create Account</h2>
+    <MudPaper Elevation="8" Class="carol-card pa-6 mx-auto">
+        <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary" Align="Align.Center" GutterBottom="true">Create Account</MudText>
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
-            <div class="carol-alert-danger">
-                @errorMessage
-            </div>
+            <MudAlert Severity="Severity.Error" Class="mb-3">@errorMessage</MudAlert>
         }
-
         @if (!string.IsNullOrEmpty(successMessage))
         {
-            <div class="carol-alert-success">
-                @successMessage
-            </div>
+            <MudAlert Severity="Severity.Success" Class="mb-3">@successMessage</MudAlert>
         }
 
         <EditForm Model="@registerModel" OnValidSubmit="HandleRegister">
             <DataAnnotationsValidator />
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="registerModel.FirstName" For="@(() => registerModel.FirstName)" Label="First name"
+                              Variant="Variant.Outlined" Immediate="true" />
+                <MudTextField @bind-Value="registerModel.LastName" For="@(() => registerModel.LastName)" Label="Last name"
+                              Variant="Variant.Outlined" Immediate="true" />
+                <MudTextField @bind-Value="registerModel.Email" For="@(() => registerModel.Email)" Label="Email"
+                              InputType="InputType.Email" Variant="Variant.Outlined" Immediate="true" />
+                <MudTextField @bind-Value="registerModel.PhoneNumber" For="@(() => registerModel.PhoneNumber)" Label="Phone number (optional)"
+                              InputType="InputType.Telephone" Variant="Variant.Outlined" Immediate="true" />
+                <MudTextField @bind-Value="registerModel.Password" For="@(() => registerModel.Password)" Label="Password"
+                              HelperText="At least 6 characters" InputType="InputType.Password" Variant="Variant.Outlined" Immediate="true" />
 
-            <div class="carol-form-group">
-                <label class="carol-form-label">First Name:</label>
-                <InputText class="carol-input" @bind-Value="registerModel.FirstName" placeholder="Enter first name" />
-                <ValidationMessage For="@(() => registerModel.FirstName)" class="text-danger small mt-1" />
-            </div>
+                <Captcha @ref="captcha" OnTokenChanged="token => registerModel.CaptchaToken = token" />
 
-            <div class="carol-form-group">
-                <label class="carol-form-label">Last Name:</label>
-                <InputText class="carol-input" @bind-Value="registerModel.LastName" placeholder="Enter last name" />
-                <ValidationMessage For="@(() => registerModel.LastName)" class="text-danger small mt-1" />
-            </div>
-
-            <div class="carol-form-group">
-                <label class="carol-form-label">Email:</label>
-                <InputText class="carol-input" @bind-Value="registerModel.Email" placeholder="Enter email" />
-                <ValidationMessage For="@(() => registerModel.Email)" class="text-danger small mt-1" />
-            </div>
-
-            <div class="carol-form-group">
-                <label class="carol-form-label">Phone Number (optional):</label>
-                <InputText class="carol-input" @bind-Value="registerModel.PhoneNumber" placeholder="Enter phone number" />
-                <ValidationMessage For="@(() => registerModel.PhoneNumber)" class="text-danger small mt-1" />
-            </div>
-
-            <div class="carol-form-group">
-                <label class="carol-form-label">Password:</label>
-                <InputText type="password" class="carol-input" @bind-Value="registerModel.Password" placeholder="Min 6 characters" />
-                <ValidationMessage For="@(() => registerModel.Password)" class="text-danger small mt-1" />
-            </div>
-
-            <Captcha @ref="captcha" OnTokenChanged="token => registerModel.CaptchaToken = token" />
-
-            <div class="d-flex flex-column align-items-center mt-3">
-                <button type="submit" class="btn-carol-gold" disabled="@(isLoading || string.IsNullOrEmpty(registerModel.CaptchaToken))">
-                    @if (isLoading)
-                    {
-                        <span>Creating account...</span>
-                    }
-                    else
-                    {
-                        <span>Register</span>
-                    }
-                </button>
-
-                <button type="button" class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("./")'>
-                    Back
-                </button>
-            </div>
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                           Disabled="@(isLoading || string.IsNullOrEmpty(registerModel.CaptchaToken))">
+                    @(isLoading ? "Creating account..." : "Register")
+                </MudButton>
+                <MudButton Href="./" Variant="Variant.Outlined" Color="Color.Primary">Back</MudButton>
+            </MudStack>
         </EditForm>
-    </div>
-</div>
+    </MudPaper>
+</MudContainer>
 
 @code {
     private RegisterRequest registerModel = new();
@@ -114,7 +71,7 @@
             else
             {
                 errorMessage = response.Message ?? "Failed to create account.";
-                // tokenul reCAPTCHA a fost deja folosit: casuta trebuie bifata din nou
+                // the reCAPTCHA token was already used: the box must be ticked again
                 if (captcha is not null) await captcha.ResetAsync();
             }
         }

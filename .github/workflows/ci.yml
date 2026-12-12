@@ -1,6 +1,5 @@
-# Integrare continua: la fiecare push si pull request pe main se compileaza
-# aplicatia web (API + client Blazor + serverul site-ului) si se ruleaza testele unitare.
-# Proiectul WPF nu este inclus: el se poate compila doar pe Windows.
+# Continuous integration: on every push and pull request to main the web application
+# (API + Blazor client + site server) is built and the unit tests are run.
 name: CI
 
 on:
@@ -15,15 +14,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Descarca codul
+      - name: Check out the code
         uses: actions/checkout@v4
 
-      - name: Instaleaza .NET 8
+      - name: Install .NET 8
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
 
-      - name: Restaurare pachete
+      - name: Restore packages
         run: |
           dotnet restore RestaurantCarol.API/RestaurantCarol.API.csproj
           dotnet restore RestaurantCarol.Client/RestaurantCarol.Client.csproj
@@ -33,18 +32,18 @@ jobs:
       - name: Build API
         run: dotnet build RestaurantCarol.API/RestaurantCarol.API.csproj -c Release --no-restore
 
-      - name: Build client Blazor
+      - name: Build the Blazor client
         run: dotnet build RestaurantCarol.Client/RestaurantCarol.Client.csproj -c Release --no-restore
 
-      - name: Build server site (antete de securitate + .htaccess)
+      - name: Build the site server (security headers + .htaccess)
         run: dotnet build RestaurantCarol.Web/RestaurantCarol.Web.csproj -c Release --no-restore
 
-      - name: Teste unitare
-        run: dotnet test RestaurantCarol.Tests/RestaurantCarol.Tests.csproj -c Release --no-restore --logger "trx;LogFileName=rezultate-teste.trx" --results-directory TestResults
+      - name: Unit tests
+        run: dotnet test RestaurantCarol.Tests/RestaurantCarol.Tests.csproj -c Release --no-restore --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
 
-      - name: Publica rezultatele testelor
+      - name: Publish the test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rezultate-teste
+          name: test-results
           path: TestResults

@@ -6,9 +6,9 @@ using Microsoft.Extensions.Logging;
 namespace RestaurantCarol.Infrastructure.Logging;
 
 /// <summary>
-/// Inregistreaza in jurnalul de activitate fiecare cerere facuta catre API:
-/// cine (email + rol sau "oaspete"), ce (metoda + adresa), rezultatul (codul HTTP) si durata.
-/// Se pune DUPA UseAuthentication, ca utilizatorul din token sa fie deja cunoscut.
+/// Writes every request made to the API to the activity log:
+/// who (email + role, or "guest"), what (method + address), the result (HTTP code) and the duration.
+/// It is placed AFTER UseAuthentication, so the user from the token is already known.
 /// </summary>
 public class UserActivityMiddleware
 {
@@ -23,7 +23,7 @@ public class UserActivityMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
-        // Doar cererile catre API (nu si Swagger sau fisiere statice).
+        // Only the API requests (not Swagger or static files).
         if (!context.Request.Path.StartsWithSegments("/api"))
         {
             await _next(context);
@@ -38,8 +38,8 @@ public class UserActivityMiddleware
         }
         catch (Exception ex)
         {
-            // Exceptia e transformata in raspuns de ExceptionHandlingMiddleware (mai sus in lant),
-            // deci aici codul final nu e inca setat: il deducem din tipul exceptiei.
+            // The exception is turned into a response by ExceptionHandlingMiddleware (earlier in the chain),
+            // so the final code is not set yet here: it is deduced from the exception type.
             var status = ex switch
             {
                 ExceptionHandling.NotFoundException => StatusCodes.Status404NotFound,
@@ -71,7 +71,7 @@ public class UserActivityMiddleware
     public static string DescribeUser(ClaimsPrincipal user)
     {
         if (user.Identity?.IsAuthenticated != true)
-            return "oaspete";
+            return "guest";
 
         var email = user.FindFirstValue(ClaimTypes.Email) ?? "?";
         var role = user.FindFirstValue(ClaimTypes.Role) ?? "?";

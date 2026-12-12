@@ -1,26 +1,26 @@
 namespace RestaurantCarol.Domain.Interfaces;
 
 /// <summary>
-/// Procesatorul de plati online. Aplicatia depinde doar de aceasta interfata;
-/// implementarea concreta (Stripe) se afla in stratul Gateway.
+/// The online payment processor. The application depends only on this interface;
+/// the concrete implementation (Stripe) is in the Gateway layer.
 /// </summary>
 public interface IPaymentGateway
 {
-    /// <summary>false daca lipseste cheia secreta din configurare (plata online e indisponibila).</summary>
+    /// <summary>false if the secret key is missing from the configuration (online payment is unavailable).</summary>
     bool IsConfigured { get; }
 
-    /// <summary>Creeaza o pagina de plata gazduita de procesator si intoarce adresa ei.</summary>
+    /// <summary>Creates a payment page hosted by the processor and returns its address.</summary>
     Task<PaymentSession> CreateCheckoutSessionAsync(PaymentRequest request);
 
-    /// <summary>Citeste starea unei sesiuni direct de la procesator (sursa de adevar, nu browserul).</summary>
+    /// <summary>Reads the state of a session directly from the processor (the source of truth, not the browser).</summary>
     Task<PaymentSession?> GetSessionAsync(string sessionId);
 
-    /// <summary>Returneaza integral banii pentru o sesiune platita (ex: comanda nu a mai putut fi creata).</summary>
+    /// <summary>Fully refunds a paid session (e.g. the order could not be created).</summary>
     Task RefundAsync(string sessionId);
 }
 
-/// <param name="Amount">Suma de plata, in lei.</param>
-/// <param name="Metadata">Date proprii salvate pe sesiune si citite inapoi la confirmare.</param>
+/// <param name="Amount">The amount to pay, in RON.</param>
+/// <param name="Metadata">Own data saved on the session and read back on confirmation.</param>
 public record PaymentRequest(
     decimal Amount,
     string Currency,
@@ -30,7 +30,7 @@ public record PaymentRequest(
     string CancelUrl,
     IReadOnlyDictionary<string, string> Metadata);
 
-/// <param name="AmountTotal">Suma platita, in lei.</param>
+/// <param name="AmountTotal">The amount paid, in RON.</param>
 public record PaymentSession(
     string Id,
     string? Url,

@@ -1,5 +1,5 @@
-// Pastrarea tokenului de autentificare in localStorage (apelat din CustomAuthStateProvider).
-// E intr-un fisier separat, nu in index.html, ca politica CSP sa poata interzice scripturile inline.
+// Keeps the authentication token in localStorage (called from CustomAuthStateProvider).
+// It is in a separate file, not in index.html, so the CSP policy can forbid inline scripts.
 window.blazorAuth = {
     get: function (key) {
         try { return localStorage.getItem(key); } catch (e) { return null; }

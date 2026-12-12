@@ -6,13 +6,13 @@ using Stripe.Checkout;
 namespace RestaurantCarol.Gateway.Payment;
 
 /// <summary>
-/// Plata online prin Stripe Checkout: clientul este trimis pe pagina de plata a Stripe,
-/// iar la intoarcere serverul citeste sesiunea direct de la Stripe ca sa verifice plata.
+/// Online payment through Stripe Checkout: the customer is sent to Stripe's payment page,
+/// and on return the server reads the session directly from Stripe to check the payment.
 ///
-/// Cheia secreta se citeste din configurare ("Stripe:SecretKey") si NU se pune in cod/Git:
+/// The secret key is read from the configuration ("Stripe:SecretKey") and is NOT put in code/Git:
 ///   dotnet user-secrets set "Stripe:SecretKey" "sk_test_..." --project RestaurantCarol.API
-/// Cu o cheie de test (sk_test_...) nu se misca bani reali; se plateste cu carduri de test
-/// (ex: 4242 4242 4242 4242, orice data viitoare, orice CVC).
+/// With a test key (sk_test_...) no real money moves; you pay with test cards
+/// (e.g. 4242 4242 4242 4242, any future date, any CVC).
 /// </summary>
 public class StripePaymentGateway : IPaymentGateway
 {
@@ -27,7 +27,7 @@ public class StripePaymentGateway : IPaymentGateway
 
     private StripeClient Client => IsConfigured
         ? new StripeClient(_secretKey)
-        : throw new InvalidOperationException("Cheia Stripe (Stripe:SecretKey) nu este configurata.");
+        : throw new InvalidOperationException("The Stripe key (Stripe:SecretKey) is not configured.");
 
     public async Task<PaymentSession> CreateCheckoutSessionAsync(PaymentRequest request)
     {
@@ -77,7 +77,7 @@ public class StripePaymentGateway : IPaymentGateway
     {
         var session = await new SessionService(Client).GetAsync(sessionId);
         if (string.IsNullOrEmpty(session.PaymentIntentId))
-            return; // nu s-a platit nimic, nu avem ce returna
+            return; // nothing was paid, so there is nothing to refund
 
         await new RefundService(Client).CreateAsync(new RefundCreateOptions
         {
@@ -85,7 +85,7 @@ public class StripePaymentGateway : IPaymentGateway
         });
     }
 
-    // Stripe lucreaza cu subdiviziunea monedei: 12,50 lei = 1250 de bani.
+    // Stripe works with the currency's minor unit: 12.50 RON = 1250 minor units.
     private static long ToMinorUnits(decimal amount) =>
         (long)Math.Round(amount * 100m, MidpointRounding.AwayFromZero);
 

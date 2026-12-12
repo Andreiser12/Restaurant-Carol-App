@@ -25,7 +25,7 @@ using SixLabors.ImageSharp.PixelFormats;
 
 namespace RestaurantCarol.Tests;
 
-/// <summary>Teste pentru cerintele de securitate de nota 10.</summary>
+/// <summary>Tests for the grade 10 security requirements.</summary>
 public class RateLimitingTests
 {
     private static async Task<IHost> StartAsync()
@@ -58,7 +58,7 @@ public class RateLimitingTests
         var blocked = await client.GetAsync("/api/menu/categories");
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
         Assert.True(blocked.Headers.RetryAfter?.Delta?.TotalSeconds is > 0 and <= 60);
-        Assert.Contains("Prea multe cereri", await blocked.Content.ReadAsStringAsync());
+        Assert.Contains("Too many requests", await blocked.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class RateLimitingTests
 
         for (int i = 0; i < RateLimitingSetup.PermitLimit + 20; i++)
         {
-            var response = await client.GetAsync("/uploads/upload-imagine.png");
+            var response = await client.GetAsync("/uploads/upload-image.png");
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
     }
@@ -96,24 +96,24 @@ public class CaptchaTests
         new(new HttpClient(google), new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Recaptcha:Enabled"] = enabled.ToString(),
-            ["Recaptcha:SiteKey"] = "cheie-publica",
-            ["Recaptcha:SecretKey"] = "cheie-secreta"
+            ["Recaptcha:SiteKey"] = "public-key",
+            ["Recaptcha:SecretKey"] = "secret-key"
         }).Build());
 
     [Fact]
     public async Task TokenAcceptedByGoogle_IsValid_AndSecretIsSentToGoogle()
     {
         var google = new FakeGoogle("""{"success": true}""");
-        Assert.True(await Verifier(google).VerifyAsync("token-bun", "127.0.0.1"));
-        Assert.Contains("secret=cheie-secreta", google.LastBody);
-        Assert.Contains("response=token-bun", google.LastBody);
+        Assert.True(await Verifier(google).VerifyAsync("good-token", "127.0.0.1"));
+        Assert.Contains("secret=secret-key", google.LastBody);
+        Assert.Contains("response=good-token", google.LastBody);
     }
 
     [Fact]
     public async Task TokenRejectedByGoogle_IsInvalid()
     {
         var google = new FakeGoogle("""{"success": false, "error-codes": ["invalid-input-response"]}""");
-        Assert.False(await Verifier(google).VerifyAsync("token-fals", null));
+        Assert.False(await Verifier(google).VerifyAsync("fake-token", null));
     }
 
     [Theory]
@@ -138,7 +138,7 @@ public class CaptchaTests
         private readonly bool _valid;
         public FakeCaptcha(bool valid) => _valid = valid;
         public bool IsEnabled => true;
-        public string SiteKey => "cheie-publica";
+        public string SiteKey => "public-key";
         public Task<bool> VerifyAsync(string? token, string? remoteIp) => Task.FromResult(_valid);
     }
 
@@ -198,7 +198,7 @@ public class SteganographyTests
         if (withExif)
         {
             image.Metadata.ExifProfile = new ExifProfile();
-            image.Metadata.ExifProfile.SetValue(ExifTag.ImageDescription, "mesaj secret ascuns in metadate");
+            image.Metadata.ExifProfile.SetValue(ExifTag.ImageDescription, "secret message hidden in the metadata");
         }
         using var stream = new MemoryStream();
         image.SaveAsPng(stream);
@@ -226,7 +226,7 @@ public class SteganographyTests
     [Fact]
     public async Task DataAppendedAfterTheImage_IsDetected_AndRemoved()
     {
-        var secret = "PK\u0003\u0004 arhiva ascunsa dupa sfarsitul imaginii"u8.ToArray();
+        var secret = "PK\u0003\u0004 archive hidden after the end of the image"u8.ToArray();
         var original = MakePng().Concat(secret).ToArray();
 
         var (clean, report) = await SanitizeAsync(original);
@@ -234,19 +234,19 @@ public class SteganographyTests
         Assert.Equal(secret.Length, report.TrailingBytesRemoved);
         Assert.True(report.Suspicious);
         Assert.Equal(0, ImageSanitizer.CountTrailingBytes(clean, ".png"));
-        Assert.Equal(-1, clean.AsSpan().IndexOf("arhiva ascunsa"u8));
+        Assert.Equal(-1, clean.AsSpan().IndexOf("archive hidden"u8));
     }
 
     [Fact]
     public async Task Metadata_IsRemoved()
     {
         var original = MakePng(withExif: true);
-        Assert.NotEqual(-1, original.AsSpan().IndexOf("mesaj secret"u8));
+        Assert.NotEqual(-1, original.AsSpan().IndexOf("secret message"u8));
 
         var (clean, report) = await SanitizeAsync(original);
 
         Assert.True(report.MetadataRemoved);
-        Assert.Equal(-1, clean.AsSpan().IndexOf("mesaj secret"u8));
+        Assert.Equal(-1, clean.AsSpan().IndexOf("secret message"u8));
         using var image = Image.Load(clean);
         Assert.Null(image.Metadata.ExifProfile);
     }
@@ -254,8 +254,8 @@ public class SteganographyTests
     [Fact]
     public async Task MessageHiddenInTheLeastSignificantBits_IsDestroyed_ButTheImageLooksTheSame()
     {
-        // Ascundem un mesaj clasic LSB: cate un bit in canalul rosu al fiecarui pixel.
-        var message = Encoding.ASCII.GetBytes("Parola: carol123! Mesaj ascuns in pixeli.");
+        // Hide a classic LSB message: one bit in the red channel of every pixel.
+        var message = Encoding.ASCII.GetBytes("Password: carol123! Message hidden in the pixels.");
         using var stego = Image.Load<Rgba32>(MakePng(60, 60));
         int bit = 0;
         for (int y = 0; y < 60 && bit < message.Length * 8; y++)
@@ -282,14 +282,14 @@ public class SteganographyTests
                 maxDifference = Math.Max(maxDifference, Math.Abs(result[x, y].R - stego[x, y].R));
             }
 
-        Assert.NotEqual(message, recovered);  // mesajul nu mai poate fi citit
-        Assert.True(maxDifference <= 1);      // culorile difera cu cel mult 1/255: invizibil
+        Assert.NotEqual(message, recovered);  // the message can no longer be read
+        Assert.True(maxDifference <= 1);      // the colours differ by at most 1/255: invisible
     }
 
     [Fact]
     public async Task NotAnImage_IsRejected()
     {
-        var fake = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.Concat(Encoding.ASCII.GetBytes("MZ nu sunt imagine")).ToArray();
+        var fake = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.Concat(Encoding.ASCII.GetBytes("MZ not an image")).ToArray();
         await Assert.ThrowsAsync<ValidationBadRequestException>(() => SanitizeAsync(fake));
     }
 
@@ -324,7 +324,7 @@ public class HtaccessAndHeadersTests
                     if (siteHeaders) app.UseMiddleware<SiteSecurityHeadersMiddleware>();
                     using (var rules = File.OpenText(path))
                         app.UseRewriter(new RewriteOptions().AddApacheModRewrite(rules));
-                    app.Run(context => context.Response.WriteAsync("continut"));
+                    app.Run(context => context.Response.WriteAsync("content"));
                 }))
             .StartAsync();
         return host.GetTestClient();
@@ -334,13 +334,13 @@ public class HtaccessAndHeadersTests
     [InlineData("/.git/config")]
     [InlineData("/.env")]
     [InlineData("/.htaccess")]
-    [InlineData("/css/.ascuns")]
+    [InlineData("/css/.hidden")]
     [InlineData("/Program.cs")]
     [InlineData("/RestaurantCarol.Web.csproj")]
     [InlineData("/web.config")]
     [InlineData("/backup.BAK")]
-    [InlineData("/baza.sql")]
-    [InlineData("/eroare.log")]
+    [InlineData("/database.sql")]
+    [InlineData("/error.log")]
     [InlineData("/sample-data/weather.json")]
     public async Task Site_ProtectedFiles_AreForbidden(string url)
     {
@@ -366,7 +366,7 @@ public class HtaccessAndHeadersTests
     [InlineData("/uploads/upload-x.exe")]
     [InlineData("/uploads/upload-x.html")]
     [InlineData("/uploads/upload-x.png.php")]
-    [InlineData("/logs/activitate-20261212.log")]
+    [InlineData("/logs/activity-20261212.log")]
     [InlineData("/appsettings.json")]
     [InlineData("/appsettings.Development.json")]
     [InlineData("/.git/HEAD")]

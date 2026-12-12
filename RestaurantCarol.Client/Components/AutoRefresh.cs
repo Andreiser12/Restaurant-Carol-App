@@ -1,9 +1,9 @@
 namespace RestaurantCarol.Client.Components;
 
 /// <summary>
-/// Reincarca periodic o lista (ecranul din bucatarie si cel al livratorului stau deschise ore intregi).
-/// PeriodicTimer asteapta intervalul fara sa blocheze firul (await), iar CancellationToken
-/// opreste bucla cand utilizatorul paraseste pagina (Dispose).
+/// Reloads a list periodically (the kitchen and delivery driver screens stay open for hours).
+/// PeriodicTimer waits for the interval without blocking the thread (await), and the CancellationToken
+/// stops the loop when the user leaves the page (Dispose).
 /// </summary>
 public sealed class AutoRefresh : IDisposable
 {
@@ -26,7 +26,7 @@ public sealed class AutoRefresh : IDisposable
         }
         catch (OperationCanceledException)
         {
-            // pagina a fost inchisa: oprire normala
+            // the page was closed: normal stop
         }
     }
 

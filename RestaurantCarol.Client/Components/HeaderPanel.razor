@@ -1,0 +1,27 @@
+@* A panel of the menu header (cart, address, order status, staff panel): an icon, a title and one or two lines. *@
+<MudTooltip Text="@Tooltip" Disabled="@string.IsNullOrEmpty(Tooltip)">
+    <MudButton Href="@Href" OnClick="OnClick" Variant="Variant.Outlined" Color="Color.Primary" Class="carol-header-panel"
+               StartIcon="@Icon">
+        <MudStack Spacing="0" AlignItems="AlignItems.Start">
+            <MudText Typo="Typo.caption" Color="Color.Primary" Class="carol-panel-title">@Title</MudText>
+            <MudText Typo="Typo.body2" Class="carol-panel-subtitle">@Subtitle</MudText>
+            @if (!string.IsNullOrEmpty(Highlight))
+            {
+                <MudText Typo="Typo.subtitle2" Color="Color.Primary">@Highlight</MudText>
+            }
+        </MudStack>
+    </MudButton>
+</MudTooltip>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Subtitle { get; set; }
+
+    /// <summary>A third, highlighted line (e.g. the cart total).</summary>
+    [Parameter] public string? Highlight { get; set; }
+
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public string? Tooltip { get; set; }
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+}

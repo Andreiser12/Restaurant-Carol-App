@@ -8,7 +8,7 @@ using RestaurantCarol.Shared.DTOs.Logs;
 namespace RestaurantCarol.API.Controllers;
 
 /// <summary>
-/// Consultarea jurnalului de activitate (fisierele logs/activitate-AAAAMMZZ.log). Doar managerul are acces.
+/// Reading the activity log (the logs/activity-YYYYMMDD.log files). Only the manager has access.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
@@ -23,7 +23,7 @@ public class LogsController : ControllerBase
         _folder = Path.Combine(environment.ContentRootPath, ActivityLog.Folder);
     }
 
-    /// <summary>Zilele pentru care exista jurnal, cea mai recenta prima.</summary>
+    /// <summary>The days that have a log, most recent first.</summary>
     [HttpGet("days")]
     public ActionResult<List<DateOnly>> GetDays()
     {
@@ -41,7 +41,7 @@ public class LogsController : ControllerBase
         return Ok(days);
     }
 
-    /// <summary>Ultimele randuri din jurnalul unei zile (cele mai noi primele), optional filtrate dupa un text.</summary>
+    /// <summary>The last lines of a day's log (newest first), optionally filtered by a text.</summary>
     [HttpGet]
     public async Task<ActionResult<ActivityLogDto>> Get([FromQuery] DateOnly? day = null, [FromQuery] string? search = null,
         [FromQuery] int lines = 300)
@@ -49,14 +49,14 @@ public class LogsController : ControllerBase
         var selectedDay = day ?? DateOnly.FromDateTime(DateTime.Now);
         lines = Math.Clamp(lines, 1, MaxLines);
 
-        // Numele fisierului e construit doar din data (validata de model binding), deci nu se poate
-        // cere un fisier din afara folderului de log-uri (ex: "../appsettings.json").
+        // The file name is built only from the date (validated by model binding), so a file
+        // outside the log folder cannot be requested (e.g. "../appsettings.json").
         var path = Path.Combine(_folder, $"{ActivityLog.FilePrefix}{selectedDay:yyyyMMdd}.log");
         var result = new ActivityLogDto { Day = selectedDay };
         if (!System.IO.File.Exists(path))
             return Ok(result);
 
-        // FileShare.ReadWrite: fisierul e deschis in paralel de Serilog, care scrie in el.
+        // FileShare.ReadWrite: the file is open in parallel by Serilog, which writes to it.
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var reader = new StreamReader(stream);
         var all = new List<string>();

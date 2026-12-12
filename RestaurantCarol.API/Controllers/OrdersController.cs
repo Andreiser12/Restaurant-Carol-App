@@ -10,7 +10,7 @@ namespace RestaurantCarol.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize] // toate actiunile cer un utilizator logat; fiecare restrange apoi rolurile
+[Authorize] // every action requires a logged-in user; each one then restricts the roles
 public class OrdersController : ControllerBase
 {
     private readonly OrderService _orderService;
@@ -45,7 +45,7 @@ public class OrdersController : ControllerBase
     public async Task<ActionResult<OrderDto>> Cancel(int id) =>
         Ok(await _orderService.CancelByCustomerAsync(User.GetUserId(), id));
 
-    // ---------------------------------------------------------------- bucatarie (bucatar, manager)
+    // ---------------------------------------------------------------- kitchen (chef, manager)
 
     [HttpGet]
     [Authorize(Roles = Roles.Kitchen)]
@@ -58,7 +58,7 @@ public class OrdersController : ControllerBase
         Ok(await _orderService.ChangeStatusByStaffAsync(
             id, DtoMapper.ToDomain(request.Status), isManager: User.IsInRole(Roles.Manager)));
 
-    // ---------------------------------------------------------------- livrare (livrator, manager)
+    // ---------------------------------------------------------------- delivery (delivery driver, manager)
 
     [HttpGet("delivery")]
     [Authorize(Roles = Roles.Delivery)]

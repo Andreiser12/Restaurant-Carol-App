@@ -3,9 +3,9 @@ using RestaurantCarol.Shared.DTOs.Orders;
 namespace RestaurantCarol.API.Services;
 
 /// <summary>
-/// Calculul costurilor unei comenzi. Este o clasa "pura": nu acceseaza baza de date
-/// si nu depinde de ora curenta, deci acelasi input da mereu acelasi rezultat
-/// (usor de verificat si de testat).
+/// Computes the costs of an order. It is a "pure" class: it does not access the database
+/// and does not depend on the current time, so the same input always gives the same result
+/// (easy to check and to test).
 /// </summary>
 public class OrderPricingCalculator
 {
@@ -19,21 +19,21 @@ public class OrderPricingCalculator
     public OrderQuoteDto Calculate(decimal foodCost, bool isLoyalCustomer)
     {
         if (foodCost < 0)
-            throw new ArgumentOutOfRangeException(nameof(foodCost), "Costul nu poate fi negativ.");
+            throw new ArgumentOutOfRangeException(nameof(foodCost), "The cost cannot be negative.");
 
         bool isLargeOrder = foodCost >= _settings.LargeOrderThreshold;
 
-        // Ambele reduceri au acelasi procent, deci nu se cumuleaza: se aplica o singura data.
+        // Both discounts have the same percentage, so they do not add up: it is applied only once.
         decimal discount = 0;
         string? reason = null;
         if (isLoyalCustomer || isLargeOrder)
         {
-            // Rotunjim la 2 zecimale (bani), la fel cum ar face SQL Server la salvarea
-            // intr-o coloana DECIMAL(10,2); astfel totalul din C# coincide cu cel din baza de date.
+            // Round to 2 decimals, the same way SQL Server does when saving
+            // into a DECIMAL(10,2) column; this way the C# total matches the database total.
             discount = Math.Round(foodCost * _settings.DiscountPercent / 100m, 2, MidpointRounding.AwayFromZero);
             reason = isLoyalCustomer
-                ? $"Client fidel ({_settings.DiscountPercent}%)"
-                : $"Comanda de peste {_settings.LargeOrderThreshold:0} lei ({_settings.DiscountPercent}%)";
+                ? $"Loyal customer ({_settings.DiscountPercent}%)"
+                : $"Order over {_settings.LargeOrderThreshold:0} RON ({_settings.DiscountPercent}%)";
         }
 
         decimal afterDiscount = foodCost - discount;

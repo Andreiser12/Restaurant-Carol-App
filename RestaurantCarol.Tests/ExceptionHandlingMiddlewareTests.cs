@@ -6,7 +6,7 @@ using RestaurantCarol.Infrastructure.ExceptionHandling;
 namespace RestaurantCarol.Tests;
 
 /// <summary>
-/// Middleware-ul transforma fiecare tip de exceptie in codul HTTP potrivit.
+/// The middleware turns every exception type into the right HTTP code.
 /// </summary>
 public class ExceptionHandlingMiddlewareTests
 {
@@ -29,28 +29,28 @@ public class ExceptionHandlingMiddlewareTests
     [Fact]
     public async Task NotFoundException_Returns404_WithItsMessage()
     {
-        var (status, message) = await RunWithAsync(new ItemNotFoundException("Preparat", 7));
+        var (status, message) = await RunWithAsync(new ItemNotFoundException("Dish", 7));
 
         Assert.Equal(StatusCodes.Status404NotFound, status);
-        Assert.Equal("Preparat with key '7' was not found.", message);
+        Assert.Equal("Dish with key '7' was not found.", message);
     }
 
     [Fact]
     public async Task BadRequestException_Returns400_WithItsMessage()
     {
-        var (status, message) = await RunWithAsync(new ValidationBadRequestException("Stoc insuficient."));
+        var (status, message) = await RunWithAsync(new ValidationBadRequestException("Insufficient stock."));
 
         Assert.Equal(StatusCodes.Status400BadRequest, status);
-        Assert.Equal("Stoc insuficient.", message);
+        Assert.Equal("Insufficient stock.", message);
     }
 
     [Fact]
     public async Task UnexpectedException_Returns500_WithoutLeakingDetails()
     {
-        var (status, message) = await RunWithAsync(new InvalidOperationException("Invalid column name 'IdPreparat'"));
+        var (status, message) = await RunWithAsync(new InvalidOperationException("Invalid column name 'IdDish'"));
 
         Assert.Equal(StatusCodes.Status500InternalServerError, status);
-        Assert.DoesNotContain("IdPreparat", message);
+        Assert.DoesNotContain("IdDish", message);
     }
 
     [Fact]

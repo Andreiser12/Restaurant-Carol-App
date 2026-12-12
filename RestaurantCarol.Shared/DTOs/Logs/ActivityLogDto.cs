@@ -4,9 +4,9 @@ public class ActivityLogDto
 {
     public DateOnly Day { get; set; }
 
-    /// <summary>Cate randuri se potrivesc cu filtrul (pot fi mai multe decat cele trimise).</summary>
+    /// <summary>How many lines match the filter (can be more than the ones sent).</summary>
     public int TotalMatching { get; set; }
 
-    /// <summary>Randurile din jurnal, cele mai noi primele.</summary>
+    /// <summary>The log lines, newest first.</summary>
     public List<string> Lines { get; set; } = new();
 }

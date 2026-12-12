@@ -1,8 +1,8 @@
 namespace RestaurantCarol.Client.Services;
 
 /// <summary>
-/// Rezultatul unui apel catre API: ori Data (reusita), ori Error (mesaj pentru utilizator).
-/// Paginile nu mai prind exceptii HTTP: verifica doar Success si afiseaza Error.
+/// The result of an API call: either Data (success) or Error (a message for the user).
+/// Pages no longer catch HTTP exceptions: they only check Success and show Error.
 /// </summary>
 public sealed class ApiResult<T>
 {

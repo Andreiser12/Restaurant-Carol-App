@@ -1,10 +1,10 @@
-# Publicarea site-ului (clientul Blazor WebAssembly) pe GitHub Pages, la fiecare push pe main.
-# Adresa: https://<utilizator>.github.io/<repository>/
+# Publishes the site (the Blazor WebAssembly client) to GitHub Pages on every push to main.
+# Address: https://<user>.github.io/<repository>/
 #
-# Activare (o singura data): Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+# Activation (only once): Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
 #
-# Pe GitHub Pages ruleaza doar partea din browser (pagini, imagini, carusel). API-ul si baza de date
-# SQL Server raman locale, deci datele din meniu si comenzile functioneaza doar cand rulezi local.
+# GitHub Pages runs only the browser part (pages, images, carousel). The API and the SQL Server
+# database stay local, so the menu data and the orders work only when the app runs locally.
 name: Deploy GitHub Pages
 
 on:
@@ -17,7 +17,7 @@ permissions:
   pages: write
   id-token: write
 
-# O singura publicare odata; una noua o anuleaza pe cea in asteptare.
+# Only one deployment at a time; a new one cancels the one that is waiting.
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -26,29 +26,29 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Descarca codul
+      - name: Check out the code
         uses: actions/checkout@v4
 
-      - name: Instaleaza .NET 8
+      - name: Install .NET 8
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
 
-      - name: Publica clientul Blazor
+      - name: Publish the Blazor client
         run: dotnet publish RestaurantCarol.Client/RestaurantCarol.Client.csproj -c Release -o publish
 
-      - name: Pregateste fisierele pentru GitHub Pages
+      - name: Prepare the files for GitHub Pages
         run: |
           cd publish/wwwroot
-          # Site-ul e servit din subfolderul /<repository>/, nu din radacina domeniului.
+          # The site is served from the /<repository>/ subfolder, not from the domain root.
           sed -i 's|<base href="/" />|<base href="/${{ github.event.repository.name }}/" />|' index.html
-          # Adresele interne (ex: /menu) nu exista ca fisiere: GitHub Pages serveste 404.html,
-          # care e o copie a aplicatiei, iar routerul Blazor afiseaza pagina ceruta.
+          # Internal addresses (e.g. /menu) do not exist as files: GitHub Pages serves 404.html,
+          # which is a copy of the application, and the Blazor router shows the requested page.
           cp index.html 404.html
-          # Fara acest fisier, GitHub Pages ignora folderul _framework (incepe cu "_").
+          # Without this file, GitHub Pages ignores the _framework folder (it starts with "_").
           touch .nojekyll
 
-      - name: Incarca site-ul
+      - name: Upload the site
         uses: actions/upload-pages-artifact@v3
         with:
           path: publish/wwwroot
@@ -60,6 +60,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Publica pe GitHub Pages
+      - name: Publish to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

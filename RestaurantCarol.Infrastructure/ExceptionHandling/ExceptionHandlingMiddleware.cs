@@ -4,10 +4,10 @@ using Microsoft.Extensions.Logging;
 namespace RestaurantCarol.Infrastructure.ExceptionHandling;
 
 /// <summary>
-/// Middleware = o "veriga" din lantul prin care trece fiecare cerere HTTP.
-/// Acesta invaluie restul lantului intr-un try/catch si transforma exceptiile
-/// aplicatiei in raspunsuri HTTP cu codul potrivit si un mesaj { "message": "..." }.
-/// Astfel controllerele nu mai au nevoie de try/catch pentru fiecare actiune.
+/// Middleware = a "link" in the chain every HTTP request goes through.
+/// This one wraps the rest of the chain in a try/catch and turns the application's
+/// exceptions into HTTP responses with the right code and a { "message": "..." } body.
+/// This way the controllers do not need a try/catch for every action.
 /// </summary>
 public class ExceptionHandlingMiddleware
 {
@@ -36,19 +36,19 @@ public class ExceptionHandlingMiddleware
         }
         catch (Microsoft.AspNetCore.Http.BadHttpRequestException ex)
         {
-            // Cerere respinsa de server inainte de controller, ex: corpul depaseste RequestSizeLimit (413).
+            // Request rejected by the server before the controller, e.g. the body exceeds RequestSizeLimit (413).
             var message = ex.StatusCode == StatusCodes.Status413PayloadTooLarge
-                ? "Fisierul trimis este prea mare. Dimensiunea maxima permisa este 12 MB."
-                : "Cererea nu este valida.";
+                ? "The file is too large. The maximum allowed size is 12 MB."
+                : "The request is not valid.";
             await WriteErrorAsync(context, ex.StatusCode, message);
         }
         catch (Exception ex)
         {
-            // Detaliile tehnice raman in log; clientul primeste un mesaj generic,
-            // ca sa nu afle structura interna a aplicatiei (nume de tabele etc.).
-            _logger.LogError(ex, "Eroare neasteptata la {Method} {Path}", context.Request.Method, context.Request.Path);
+            // The technical details stay in the log; the client gets a generic message,
+            // so it does not learn the internal structure of the application (table names etc.).
+            _logger.LogError(ex, "Unexpected error on {Method} {Path}", context.Request.Method, context.Request.Path);
             await WriteErrorAsync(context, StatusCodes.Status500InternalServerError,
-                "A aparut o eroare neasteptata. Incearca din nou.");
+                "An unexpected error occurred. Please try again.");
         }
     }
 

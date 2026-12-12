@@ -1,5 +1,15 @@
-<span class="status-badge status-@Status.ToString().ToLowerInvariant()">@Status.ToDisplayText()</span>
+<MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@ColorOf(Status)">@Status.ToDisplayText()</MudChip>
 
 @code {
     [Parameter] public OrderStatus Status { get; set; }
+
+    private static Color ColorOf(OrderStatus status) => status switch
+    {
+        OrderStatus.Registered => Color.Info,
+        OrderStatus.Preparing => Color.Warning,
+        OrderStatus.OutForDelivery => Color.Primary,
+        OrderStatus.Delivered => Color.Success,
+        OrderStatus.Cancelled => Color.Error,
+        _ => Color.Default
+    };
 }

@@ -5,20 +5,20 @@ using RestaurantCarol.Infrastructure.Logging;
 namespace RestaurantCarol.Infrastructure.Security;
 
 /// <summary>
-/// Protectie CSRF (Cross-Site Request Forgery).
+/// CSRF (Cross-Site Request Forgery) protection.
 ///
-/// Atacul: un site strain face browserul victimei sa trimita o cerere catre API-ul nostru
-/// (ex: un formular ascuns care plaseaza sau anuleaza o comanda).
+/// The attack: a foreign site makes the victim's browser send a request to our API
+/// (e.g. a hidden form that places or cancels an order).
 ///
-/// Apararea are doua straturi:
-///  1. Autentificarea se face cu token JWT in antetul Authorization, NU cu cookie.
-///     Browserul ataseaza automat cookie-urile, dar niciodata antetul Authorization,
-///     deci o cerere pornita de un site strain ajunge la API fara token (401).
-///  2. Acest middleware: orice cerere care modifica date (POST, PUT, PATCH, DELETE) trebuie
-///     sa vina de pe unul dintre site-urile noastre. Browserele trimit obligatoriu antetul
-///     Origin la astfel de cereri, iar un site nu il poate falsifica. Daca Origin lipseste,
-///     se verifica Referer. Cererile fara niciunul (aplicatii care nu sunt browsere, ex: Postman)
-///     nu pot fi pornite de un site strain, deci sunt lasate sa treaca.
+/// The defence has two layers:
+///  1. Authentication uses a JWT token in the Authorization header, NOT a cookie.
+///     The browser attaches cookies automatically, but never the Authorization header,
+///     so a request started by a foreign site reaches the API without a token (401).
+///  2. This middleware: every request that changes data (POST, PUT, PATCH, DELETE) must
+///     come from one of our sites. Browsers always send the Origin header
+///     with such requests, and a site cannot fake it. If Origin is missing,
+///     Referer is checked. Requests with neither (non-browser applications, e.g. Postman)
+///     cannot be started by a foreign site, so they are let through.
 /// </summary>
 public class CsrfProtectionMiddleware
 {
@@ -46,11 +46,11 @@ public class CsrfProtectionMiddleware
             return;
         }
 
-        _activityLog.LogWarning("CSRF: cerere {Method} {Path} blocata, venita de pe {Source}",
+        _activityLog.LogWarning("CSRF: {Method} {Path} request blocked, coming from {Source}",
             context.Request.Method, context.Request.Path.Value, DescribeSource(context.Request));
 
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
-        await context.Response.WriteAsJsonAsync(new { message = "Cererea a fost blocata: nu provine de pe site-ul Restaurant Carol." });
+        await context.Response.WriteAsJsonAsync(new { message = "The request was blocked: it does not come from the Restaurant Carol site." });
     }
 
     private bool IsTrustedSource(HttpRequest request)
@@ -63,7 +63,7 @@ public class CsrfProtectionMiddleware
         if (!string.IsNullOrEmpty(referer))
             return Uri.TryCreate(referer, UriKind.Absolute, out var uri) && IsAllowed(uri.GetLeftPart(UriPartial.Authority), request);
 
-        return true; // nu e un browser (fara Origin si Referer): nu poate fi un atac CSRF
+        return true; // not a browser (no Origin or Referer): it cannot be a CSRF attack
     }
 
     private bool IsAllowed(string origin, HttpRequest request)
@@ -71,7 +71,7 @@ public class CsrfProtectionMiddleware
         if (_allowedOrigins.Contains(origin.TrimEnd('/')))
             return true;
 
-        // Pagina servita chiar de API (ex: Swagger) are aceeasi origine ca API-ul.
+        // A page served by the API itself (e.g. Swagger) has the same origin as the API.
         var self = $"{request.Scheme}://{request.Host}";
         return string.Equals(origin.TrimEnd('/'), self, StringComparison.OrdinalIgnoreCase);
     }
@@ -83,7 +83,7 @@ public class CsrfProtectionMiddleware
     }
 }
 
-/// <summary>Site-urile care au voie sa apeleze API-ul (configurare: "Cors:AllowedOrigins").</summary>
+/// <summary>The sites allowed to call the API (configuration: "Cors:AllowedOrigins").</summary>
 public class AllowedOrigins
 {
     public AllowedOrigins(IEnumerable<string> origins)

@@ -23,7 +23,7 @@ public class AddressService
     {
         var existing = await _addressRepository.GetForUserAsync(userId);
         if (existing.Count >= MaxAddressesPerUser)
-            throw new ValidationBadRequestException($"Poti avea cel mult {MaxAddressesPerUser} adrese.");
+            throw new ValidationBadRequestException($"You can have at most {MaxAddressesPerUser} addresses.");
 
         int id = await _addressRepository.AddAsync(userId, request.Text.Trim(), request.IsDefault);
         return await GetOwnedAsync(userId, id);
@@ -46,13 +46,13 @@ public class AddressService
     private async Task<AddressDto> GetOwnedAsync(int userId, int addressId)
     {
         var address = (await _addressRepository.GetForUserAsync(userId)).FirstOrDefault(a => a.Id == addressId)
-            ?? throw new ItemNotFoundException("Adresa nu exista.");
+            ?? throw new ItemNotFoundException("The address does not exist.");
         return DtoMapper.ToDto(address);
     }
 
     /// <summary>
-    /// Procedura arunca 51004 si cand adresa nu exista, si cand e a altui utilizator.
-    /// Raspundem in ambele cazuri cu 404, ca sa nu dezvaluim existenta adreselor altora.
+    /// The procedure throws 51004 both when the address does not exist and when it belongs to another user.
+    /// Both cases answer 404, so the existence of other people's addresses is not revealed.
     /// </summary>
     private static async Task RunAsync(Func<Task> action)
     {
@@ -62,7 +62,7 @@ public class AddressService
         }
         catch (SqlException ex) when (ex.Number == SqlErrorCodes.AddressNotFound)
         {
-            throw new ItemNotFoundException("Adresa nu exista.");
+            throw new ItemNotFoundException("The address does not exist.");
         }
     }
 }

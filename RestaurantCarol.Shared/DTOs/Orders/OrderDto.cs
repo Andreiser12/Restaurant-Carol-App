@@ -13,7 +13,7 @@ public class OrderDto
     public decimal DeliveryCost { get; set; }
     public decimal Discount { get; set; }
     public decimal Total { get; set; }
-    /// <summary>true = platita online cu cardul (Stripe); false = plata la livrare.</summary>
+    /// <summary>true = paid online by card (Stripe); false = cash on delivery.</summary>
     public bool PaidOnline { get; set; }
     public int LoyaltyPoints { get; set; }
     public string CustomerName { get; set; } = string.Empty;

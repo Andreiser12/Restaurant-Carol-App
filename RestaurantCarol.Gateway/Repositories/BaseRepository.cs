@@ -14,9 +14,9 @@ public abstract class BaseRepository
     }
 
     /// <summary>
-    /// Creeaza si deschide o conexiune. Conexiunea nu se deschide fizic de fiecare
-    /// data: ADO.NET o ia din "connection pool" si o intoarce acolo la Dispose()
-    /// (de aceea apelantul foloseste "await using").
+    /// Creates and opens a connection. The connection is not physically opened every
+    /// time: ADO.NET takes it from the "connection pool" and returns it there on Dispose()
+    /// (that is why the caller uses "await using").
     /// </summary>
     protected async Task<SqlConnection> OpenConnectionAsync()
     {
@@ -25,11 +25,11 @@ public abstract class BaseRepository
         return connection;
     }
 
-    /// <summary>Pregateste apelul unei proceduri stocate.</summary>
+    /// <summary>Prepares a stored procedure call.</summary>
     protected static SqlCommand Procedure(SqlConnection connection, string procedureName) =>
         new(procedureName, connection) { CommandType = CommandType.StoredProcedure };
 
-    /// <summary>Construieste un parametru de tip tabel (dbo.IdAlergenType etc.).</summary>
+    /// <summary>Builds a table-valued parameter (dbo.AllergenIdType etc.).</summary>
     protected static SqlParameter TableParameter(string name, string typeName, DataTable table) =>
         new(name, SqlDbType.Structured) { TypeName = typeName, Value = table };
 

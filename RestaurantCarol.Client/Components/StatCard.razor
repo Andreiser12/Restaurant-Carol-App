@@ -1,0 +1,10 @@
+@* A number with a label under it (manager statistics). *@
+<MudPaper Elevation="2" Class="pa-4 carol-stat">
+    <MudText Typo="Typo.h4" Color="Color.Primary" Align="Align.Center">@Value</MudText>
+    <MudText Typo="Typo.body2" Align="Align.Center">@Label</MudText>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+}

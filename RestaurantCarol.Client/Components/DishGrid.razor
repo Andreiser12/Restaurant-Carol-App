@@ -1,0 +1,15 @@
+@* The dishes as round pictures with name and price; a click opens the dish details. *@
+<MudGrid Justify="Justify.Center">
+    @foreach (var dish in Dishes)
+    {
+        <MudItem xs="12" sm="6" md="4" @key="dish.Id">
+            <CircleTile Title="@dish.Name" ImageUrl="@dish.ImagePath" Caption="@($"{dish.Price:0.00} RON")"
+                        OnClick="() => OnSelect.InvokeAsync(dish)" />
+        </MudItem>
+    }
+</MudGrid>
+
+@code {
+    [Parameter, EditorRequired] public List<DishDto> Dishes { get; set; } = new();
+    [Parameter] public EventCallback<DishDto> OnSelect { get; set; }
+}

@@ -1,0 +1,25 @@
+@* The title row of a section: the title, an optional hint and the buttons on the right (e.g. Refresh). *@
+<MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="2" Class="mb-3">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary">@Title</MudText>
+    @if (!string.IsNullOrEmpty(Hint))
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@Hint</MudText>
+    }
+    <MudSpacer />
+    @ChildContent
+    @if (OnRefresh.HasDelegate)
+    {
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Disabled="Busy"
+                   StartIcon="@Icons.Material.Filled.Refresh" OnClick="OnRefresh">Refresh</MudButton>
+    }
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnRefresh { get; set; }
+
+    /// <summary>Extra controls placed before the Refresh button.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

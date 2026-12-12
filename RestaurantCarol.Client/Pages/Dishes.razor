@@ -2,223 +2,190 @@
 @attribute [Authorize(Roles = "Chef,Manager")]
 @inject IMenuHttpClient MenuClient
 @inject IDishAdminHttpClient DishAdminClient
-@inject IJSRuntime JS
+@inject IDialogService Dialogs
 
-<PageTitle>Gestionare meniu - Restaurant Carol</PageTitle>
+<PageTitle>Menu management - Restaurant Carol</PageTitle>
 
-<div class="restaurant-background-page">
-    <PageHeader Title="Gestionare meniu" Subtitle="Adauga, modifica si sterge preparate">
-        <a href="chef">Bucatarie</a>
-    </PageHeader>
+<PageHeader Title="Menu management" Subtitle="Add, edit and delete dishes">
+    <NavLinkButton Href="chef" Icon="@Icons.Material.Filled.SoupKitchen">Kitchen</NavLinkButton>
+</PageHeader>
 
-    <section class="carol-panel">
-        @if (message is not null)
-        {
-            <div class="@(messageIsError ? "carol-alert-danger" : "carol-alert-success") wide" role="alert">@message</div>
-        }
+<PagePanel>
+    <StatusMessage @bind-Text="message" IsError="messageIsError" />
 
-        @if (showForm)
-        {
-            <h2>@(editingId is null ? "Preparat nou" : $"Modifica: {editingName}")</h2>
-            <EditForm Model="form" OnValidSubmit="SaveAsync" class="carol-form">
-                @* Aceleasi atribute [Required], [Range], [RegularExpression] din DishUpsertRequest
-                   ruleaza aici in browser si din nou pe server. Browserul ajuta utilizatorul,
-                   serverul protejeaza datele (cererile pot fi trimise si fara aceasta pagina). *@
-                <DataAnnotationsValidator />
-
-                <div class="form-grid">
-                    <div class="carol-form-group">
-                        <label class="carol-form-label" for="dish-name">Denumire</label>
-                        <InputTextLive id="dish-name" class="carol-input" @bind-Value="form.Name" />
-                        <ValidationMessage For="() => form.Name" />
-                    </div>
-                    <div class="carol-form-group">
-                        <label class="carol-form-label" for="dish-category">Categorie</label>
-                        <InputSelect id="dish-category" class="carol-input" @bind-Value="form.CategoryId">
-                            <option value="0">Alege categoria</option>
-                            @foreach (var group in categories.GroupBy(c => c.Type))
-                            {
-                                <optgroup label="@(group.Key == CategoryType.Food ? "Mancare" : "Bauturi")">
-                                    @foreach (var category in group)
-                                    {
-                                        <option value="@category.Id">@category.Name</option>
-                                    }
-                                </optgroup>
-                            }
-                        </InputSelect>
-                        <ValidationMessage For="() => form.CategoryId" />
-                    </div>
-                    <div class="carol-form-group">
-                        <label class="carol-form-label" for="dish-price">Pret (lei)</label>
-                        <InputNumberLive id="dish-price" class="carol-input" @bind-Value="form.Price" step="0.01" />
-                        <ValidationMessage For="() => form.Price" />
-                    </div>
-                    <div class="carol-form-group">
-                        <label class="carol-form-label" for="dish-portion">Portie (g sau ml)</label>
-                        <InputNumberLive id="dish-portion" class="carol-input" @bind-Value="form.PortionSize" />
-                        <ValidationMessage For="() => form.PortionSize" />
-                    </div>
-                    <div class="carol-form-group">
-                        <label class="carol-form-label" for="dish-stock">Stoc total (g sau ml)</label>
-                        <InputNumberLive id="dish-stock" class="carol-input" @bind-Value="form.TotalStock" />
-                        <ValidationMessage For="() => form.TotalStock" />
-                        @if (form.PortionSize > 0)
+    @if (showForm)
+    {
+        <PanelToolbar Title="@(editingId is null ? "New dish" : $"Edit: {editingName}")" />
+        @* The same [Required], [Range], [RegularExpression] attributes from DishUpsertRequest
+           run here in the browser and again on the server. The browser helps the user,
+           the server protects the data (requests can be sent without this page too). *@
+        <EditForm Model="form" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+            <MudGrid Spacing="3">
+                <MudItem xs="12" md="6">
+                    <MudTextField @bind-Value="form.Name" For="() => form.Name" Label="Name" Variant="Variant.Outlined" Immediate="true" />
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudSelect T="int" @bind-Value="form.CategoryId" For="() => form.CategoryId" Label="Category" Variant="Variant.Outlined">
+                        <MudSelectItem T="int" Value="0">Choose the category</MudSelectItem>
+                        @foreach (var category in categories.OrderBy(c => c.Type).ThenBy(c => c.Name))
                         {
-                            <small class="carol-hint">ajunge pentru @(form.TotalStock / form.PortionSize) portii</small>
+                            <MudSelectItem T="int" Value="category.Id">@(category.Type == CategoryType.Food ? "Food" : "Drinks") / @category.Name</MudSelectItem>
                         }
-                    </div>
-                    <div class="carol-form-group">
-                        <label class="carol-form-label" for="dish-image-upload">Imagine</label>
-                        <InputFile id="dish-image-upload" class="carol-input" accept="@FileUploadRules.AcceptAttribute"
-                                   OnChange="UploadImageAsync" disabled="@isUploading" />
-                        <small class="carol-hint">
-                            @(isUploading ? "Se incarca imaginea..." : $"JPG, PNG sau WEBP, maxim {FileUploadRules.MaxFileSizeMegabytes} MB.")
-                        </small>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudNumericField T="decimal" @bind-Value="form.Price" For="() => form.Price" Label="Price (RON)" Step="0.5m"
+                                     Variant="Variant.Outlined" Immediate="true" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudNumericField T="int" @bind-Value="form.PortionSize" For="() => form.PortionSize" Label="Portion (g or ml)"
+                                     Variant="Variant.Outlined" Immediate="true" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudNumericField T="int" @bind-Value="form.TotalStock" For="() => form.TotalStock" Label="Total stock (g or ml)"
+                                     HelperText="@(form.PortionSize > 0 ? $"enough for {form.TotalStock / form.PortionSize} portions" : null)"
+                                     Variant="Variant.Outlined" Immediate="true" />
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudStack Spacing="2">
+                        <MudText Typo="Typo.subtitle2" Color="Color.Primary">Image</MudText>
+                        <MudFileUpload T="IBrowserFile" FilesChanged="UploadImageAsync" Accept="@FileUploadRules.AcceptAttribute"
+                                       Disabled="isUploading">
+                            <CustomContent Context="upload">
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudUpload"
+                                           Disabled="isUploading" OnClick="@upload.OpenFilePickerAsync">
+                                    @(isUploading ? "Uploading the image..." : "Upload an image")
+                                </MudButton>
+                            </CustomContent>
+                        </MudFileUpload>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">JPG, PNG or WEBP, at most @FileUploadRules.MaxFileSizeMegabytes MB.</MudText>
                         @if (uploadError is not null)
                         {
-                            <span class="validation-message" role="alert">@uploadError</span>
+                            <MudAlert Severity="Severity.Error" Dense="true">@uploadError</MudAlert>
                         }
-                        <label class="carol-form-label" for="dish-image">sau numele unei imagini din folderul images</label>
-                        <InputTextLive id="dish-image" class="carol-input" @bind-Value="form.ImageFileName" placeholder="ex: pizzacarol.png" />
-                        <ValidationMessage For="() => form.ImageFileName" />
+                        <MudTextField @bind-Value="form.ImageFileName" For="() => form.ImageFileName" Immediate="true"
+                                      Label="or the name of an image from the images folder" Placeholder="e.g. pizza-carol.png"
+                                      Variant="Variant.Outlined" Margin="Margin.Dense" />
                         @if (!string.IsNullOrEmpty(uploadPreviewUrl))
                         {
-                            <img src="@uploadPreviewUrl" alt="Previzualizarea imaginii incarcate" class="upload-preview" />
+                            <MudImage Src="@uploadPreviewUrl" Alt="Preview of the uploaded image" Height="140" ObjectFit="ObjectFit.Cover"
+                                      Elevation="2" Class="rounded-lg" />
                         }
-                    </div>
-                </div>
+                    </MudStack>
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudTextField @bind-Value="form.Description" For="() => form.Description" Label="Description" Lines="6"
+                                  Variant="Variant.Outlined" Immediate="true" />
+                </MudItem>
 
-                <div class="carol-form-group wide">
-                    <label class="carol-form-label" for="dish-description">Descriere</label>
-                    <InputTextAreaLive id="dish-description" class="carol-input carol-textarea" @bind-Value="form.Description" />
-                    <ValidationMessage For="() => form.Description" />
-                </div>
+                <MudItem xs="12">
+                    <MudText Typo="Typo.subtitle2" Color="Color.Primary">Nutritional values per portion (optional)</MudText>
+                </MudItem>
+                <MudItem xs="6" sm="4" md="2">
+                    <MudNumericField T="int?" @bind-Value="form.Calories" For="() => form.Calories" Label="Calories (kcal)" Variant="Variant.Outlined" Immediate="true" />
+                </MudItem>
+                <MudItem xs="6" sm="4" md="2">
+                    <MudNumericField T="decimal?" @bind-Value="form.Proteins" For="() => form.Proteins" Label="Protein (g)" Variant="Variant.Outlined" Immediate="true" />
+                </MudItem>
+                <MudItem xs="6" sm="4" md="2">
+                    <MudNumericField T="decimal?" @bind-Value="form.Fats" For="() => form.Fats" Label="Fat (g)" Variant="Variant.Outlined" Immediate="true" />
+                </MudItem>
+                <MudItem xs="6" sm="4" md="3">
+                    <MudNumericField T="decimal?" @bind-Value="form.Carbohydrates" For="() => form.Carbohydrates" Label="Carbohydrates (g)" Variant="Variant.Outlined" Immediate="true" />
+                </MudItem>
+                <MudItem xs="6" sm="4" md="3">
+                    <MudNumericField T="decimal?" @bind-Value="form.Salt" For="() => form.Salt" Label="Salt (g)" Variant="Variant.Outlined" Immediate="true" />
+                </MudItem>
 
-                <fieldset class="carol-fieldset">
-                    <legend>Valori nutritionale per portie (optional)</legend>
-                    <div class="form-grid compact">
-                        <div class="carol-form-group">
-                            <label class="carol-form-label" for="dish-kcal">Calorii (kcal)</label>
-                            <InputNumberLive id="dish-kcal" class="carol-input" @bind-Value="form.Calories" />
-                            <ValidationMessage For="() => form.Calories" />
-                        </div>
-                        <div class="carol-form-group">
-                            <label class="carol-form-label" for="dish-proteins">Proteine (g)</label>
-                            <InputNumberLive id="dish-proteins" class="carol-input" @bind-Value="form.Proteins" step="0.01" />
-                            <ValidationMessage For="() => form.Proteins" />
-                        </div>
-                        <div class="carol-form-group">
-                            <label class="carol-form-label" for="dish-fats">Grasimi (g)</label>
-                            <InputNumberLive id="dish-fats" class="carol-input" @bind-Value="form.Fats" step="0.01" />
-                            <ValidationMessage For="() => form.Fats" />
-                        </div>
-                        <div class="carol-form-group">
-                            <label class="carol-form-label" for="dish-carbs">Carbohidrati (g)</label>
-                            <InputNumberLive id="dish-carbs" class="carol-input" @bind-Value="form.Carbohydrates" step="0.01" />
-                            <ValidationMessage For="() => form.Carbohydrates" />
-                        </div>
-                        <div class="carol-form-group">
-                            <label class="carol-form-label" for="dish-salt">Sare (g)</label>
-                            <InputNumberLive id="dish-salt" class="carol-input" @bind-Value="form.Salt" step="0.01" />
-                            <ValidationMessage For="() => form.Salt" />
-                        </div>
-                    </div>
-                </fieldset>
-
-                <fieldset class="carol-fieldset">
-                    <legend>Alergeni</legend>
-                    <div class="allergen-checks">
+                <MudItem xs="12">
+                    <MudText Typo="Typo.subtitle2" Color="Color.Primary">Allergens</MudText>
+                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="0">
                         @foreach (var allergen in allergens)
                         {
-                            <label class="carol-check">
-                                <input type="checkbox" checked="@form.AllergenIds.Contains(allergen.Id)"
-                                       @onchange="e => ToggleAllergen(allergen.Id, e.Value is true)" />
-                                @allergen.Name
-                            </label>
+                            <MudCheckBox T="bool" Value="form.AllergenIds.Contains(allergen.Id)" Color="Color.Primary"
+                                         ValueChanged="isChecked => ToggleAllergen(allergen.Id, isChecked)" Label="@allergen.Name" />
                         }
-                    </div>
-                </fieldset>
+                    </MudStack>
+                </MudItem>
 
-                <div class="form-buttons">
-                    <button type="submit" class="btn-gold-action" disabled="@isSaving">
-                        @(isSaving ? "Se salveaza..." : editingId is null ? "Adauga preparatul" : "Salveaza modificarile")
-                    </button>
-                    <button type="button" class="btn-dark-action" @onclick="CloseForm">Renunta</button>
-                </div>
-            </EditForm>
-        }
+                <MudItem xs="12">
+                    <MudStack Row="true" Spacing="2">
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="isSaving">
+                            @(isSaving ? "Saving..." : editingId is null ? "Add the dish" : "Save the changes")
+                        </MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseForm">Cancel</MudButton>
+                    </MudStack>
+                </MudItem>
+            </MudGrid>
+        </EditForm>
+        <MudDivider Class="my-6" />
+    }
 
-        <div class="carol-toolbar">
-            <h2>Preparate (@FilteredDishes.Count)</h2>
-            <label class="visually-hidden" for="dish-filter">Cauta preparat</label>
-            <input id="dish-filter" class="carol-input toolbar-input" placeholder="Cauta dupa denumire sau categorie"
-                   @bind="filter" @bind:event="oninput" />
-            @if (!showForm)
-            {
-                <button type="button" class="btn-table btn-table-gold" @onclick="StartAdd">+ Adauga preparat</button>
-            }
-        </div>
+    <PanelToolbar Title="@($"Dishes ({FilteredDishes.Count})")">
+        <MudTextField @bind-Value="filter" Placeholder="Search by name or category" aria-label="Search dish" Immediate="true"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" Class="carol-toolbar-search" />
+        @if (!showForm)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="StartAdd">Add dish</MudButton>
+        }
+    </PanelToolbar>
 
-        @if (dishes is null)
-        {
-            <p class="carol-empty">Se incarca preparatele...</p>
-        }
-        else if (FilteredDishes.Count == 0)
-        {
-            <p class="carol-empty">Niciun preparat nu se potriveste cautarii.</p>
-        }
-        else
-        {
-            <div class="table-wrap">
-                <table class="carol-table">
-                    <caption>Meniul complet; randurile marcate au stoc redus</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Preparat</th>
-                            <th scope="col">Categorie</th>
-                            <th scope="col" class="num">Pret</th>
-                            <th scope="col" class="num">Portie</th>
-                            <th scope="col" class="num">Stoc</th>
-                            <th scope="col">Alergeni</th>
-                            <th scope="col">Actiuni</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var dish in FilteredDishes)
-                        {
-                            <tr @key="dish.Id" class="@RowClass(dish)">
-                                <td data-label="Preparat">
-                                    <div class="cell-with-thumb">
-                                        <img src="@(string.IsNullOrEmpty(dish.ImagePath) ? "images/carol_logo.png" : dish.ImagePath)" alt="" class="thumb" />
-                                        <span>@dish.Name</span>
-                                    </div>
-                                </td>
-                                <td data-label="Categorie">@dish.CategoryName</td>
-                                <td data-label="Pret" class="num">@dish.Price.ToString("0.00") lei</td>
-                                <td data-label="Portie" class="num">@dish.PortionSize g</td>
-                                <td data-label="Stoc" class="num">
-                                    @dish.TotalStock g
-                                    @if (lowStockIds.Contains(dish.Id))
-                                    {
-                                        <br /><small class="text-warning-light">stoc redus</small>
-                                    }
-                                </td>
-                                <td data-label="Alergeni">@(dish.Allergens.Count == 0 ? "—" : string.Join(", ", dish.Allergens.Select(a => a.Name)))</td>
-                                <td data-label="Actiuni" class="actions">
-                                    <button type="button" class="btn-table" @onclick="() => StartEdit(dish)">Editeaza</button>
-                                    <button type="button" class="btn-table btn-table-danger" @onclick="() => DeleteAsync(dish)">Sterge</button>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-    </section>
-</div>
+    @if (dishes is null)
+    {
+        <LoadingText>Loading the dishes...</LoadingText>
+    }
+    else if (FilteredDishes.Count == 0)
+    {
+        <MudText Class="carol-empty">No dish matches the search.</MudText>
+    }
+    else
+    {
+        <MudTable T="DishDto" Items="FilteredDishes" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm"
+                  aria-label="The full menu; highlighted rows have low stock" Class="carol-table" RowClassFunc="RowClass">
+            <HeaderContent>
+                <MudTh>Dish</MudTh>
+                <MudTh>Category</MudTh>
+                <MudTh Style="text-align: right">Price</MudTh>
+                <MudTh Style="text-align: right">Portion</MudTh>
+                <MudTh Style="text-align: right">Stock</MudTh>
+                <MudTh>Allergens</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate Context="dish">
+                <MudTd DataLabel="Dish">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudAvatar Size="Size.Medium">
+                            <MudImage Src="@(string.IsNullOrEmpty(dish.ImagePath) ? "images/carol_logo.png" : dish.ImagePath)" Alt="" />
+                        </MudAvatar>
+                        <MudText Typo="Typo.body2">@dish.Name</MudText>
+                    </MudStack>
+                </MudTd>
+                <MudTd DataLabel="Category">@dish.CategoryName</MudTd>
+                <MudTd DataLabel="Price" Style="text-align: right" Class="carol-nowrap">@dish.Price.ToString("0.00") RON</MudTd>
+                <MudTd DataLabel="Portion" Style="text-align: right" Class="carol-nowrap">@dish.PortionSize g</MudTd>
+                <MudTd DataLabel="Stock" Style="text-align: right">
+                    <MudText Typo="Typo.body2" Class="carol-nowrap">@dish.TotalStock g</MudText>
+                    @if (lowStockIds.Contains(dish.Id))
+                    {
+                        <MudText Typo="Typo.caption" HtmlTag="div" Color="Color.Warning" Class="carol-nowrap">low stock</MudText>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Allergens">@(dish.Allergens.Count == 0 ? "—" : string.Join(", ", dish.Allergens.Select(a => a.Name)))</MudTd>
+                <MudTd DataLabel="Actions">
+                    <MudStack Row="true" Spacing="1">
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => StartEdit(dish)">Edit</MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => DeleteAsync(dish)">Delete</MudButton>
+                    </MudStack>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</PagePanel>
 
 @code {
-    /// <summary>Deschide direct formularul de editare (link din panoul managerului: /dishes?edit=5).</summary>
+    /// <summary>Opens the edit form directly (link from the manager panel: /dishes?edit=5).</summary>
     [SupplyParameterFromQuery(Name = "edit")] public int? EditId { get; set; }
 
     private List<DishDto>? dishes;
@@ -268,8 +235,8 @@
             : new HashSet<int>();
     }
 
-    private string RowClass(DishDto dish) =>
-        editingId == dish.Id ? "row-selected" : lowStockIds.Contains(dish.Id) ? "row-warning" : "";
+    private string RowClass(DishDto dish, int _) =>
+        editingId == dish.Id ? "carol-row-selected" : lowStockIds.Contains(dish.Id) ? "carol-row-warning" : "";
 
     private void StartAdd()
     {
@@ -282,8 +249,8 @@
 
     private void StartEdit(DishDto dish)
     {
-        // Copiem valorile intr-un obiect nou: daca utilizatorul apasa "Renunta",
-        // randul din tabel ramane neschimbat.
+        // The values are copied into a new object: if the user presses "Cancel",
+        // the table row stays unchanged.
         form = new DishUpsertRequest
         {
             Name = dish.Name,
@@ -323,7 +290,7 @@
 
     private async Task SaveAsync()
     {
-        // un camp de imagine lasat gol inseamna "fara imagine", nu sirul ""
+        // an image field left empty means "no image", not the string ""
         if (string.IsNullOrWhiteSpace(form.ImageFileName)) form.ImageFileName = null;
 
         isSaving = true;
@@ -338,14 +305,14 @@
             return;
         }
 
-        ShowMessage(editingId is null ? $"Preparatul \"{form.Name}\" a fost adaugat in meniu." : $"Preparatul \"{form.Name}\" a fost modificat.", false);
+        ShowMessage(editingId is null ? $"The dish \"{form.Name}\" was added to the menu." : $"The dish \"{form.Name}\" was updated.", false);
         CloseForm();
         await LoadDishesAsync();
     }
 
     private async Task DeleteAsync(DishDto dish)
     {
-        if (!await JS.InvokeAsync<bool>("confirm", $"Stergi definitiv preparatul \"{dish.Name}\" din meniu?")) return;
+        if (!await Dialogs.ConfirmAsync("Delete the dish", $"Permanently delete the dish \"{dish.Name}\" from the menu?", "Delete")) return;
 
         var result = await DishAdminClient.DeleteDishAsync(dish.Id);
         if (!result.Success)
@@ -354,27 +321,27 @@
             return;
         }
         if (editingId == dish.Id) CloseForm();
-        ShowMessage($"Preparatul \"{dish.Name}\" a fost sters.", false);
+        ShowMessage($"The dish \"{dish.Name}\" was deleted.", false);
         await LoadDishesAsync();
     }
 
     /// <summary>
-    /// Verificarea din browser e doar pentru un raspuns rapid; serverul repeta verificarile
-    /// (dimensiune, extensie si continutul real al fisierului) si are ultimul cuvant.
+    /// The browser check is only for a quick answer; the server repeats the checks
+    /// (size, extension and the real content of the file) and has the last word.
     /// </summary>
-    private async Task UploadImageAsync(InputFileChangeEventArgs e)
+    private async Task UploadImageAsync(IBrowserFile? file)
     {
         uploadError = null;
-        var file = e.File;
+        if (file is null) return;
 
         if (!FileUploadRules.IsAllowedExtension(file.Name))
         {
-            uploadError = $"Tipul de fisier nu este permis. Alege: {string.Join(", ", FileUploadRules.AllowedExtensions)}.";
+            uploadError = $"This file type is not allowed. Choose: {string.Join(", ", FileUploadRules.AllowedExtensions)}.";
             return;
         }
         if (file.Size > FileUploadRules.MaxFileSizeBytes)
         {
-            uploadError = $"Fisierul are {file.Size / (1024.0 * 1024.0):0.#} MB. Maximul permis este {FileUploadRules.MaxFileSizeMegabytes} MB.";
+            uploadError = $"The file has {file.Size / (1024.0 * 1024.0):0.#} MB. The maximum allowed is {FileUploadRules.MaxFileSizeMegabytes} MB.";
             return;
         }
 

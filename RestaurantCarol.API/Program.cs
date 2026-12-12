@@ -19,14 +19,14 @@ using Serilog.Filters;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Fara antetul "Server: Kestrel": nu spunem unui atacator ce tehnologie folosim.
+// Without the "Server: Kestrel" header: an attacker is not told which technology is used.
 builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
 // ---------------------------------------------------------------------------
-// Logging (Serilog): pe langa consola, scriem in fisiere text, cate unul pe zi:
-//   logs/activitate-AAAAMMZZ.log - actiunile utilizatorilor (categoria UserActivity)
-//   logs/erori-AAAAMMZZ.log      - avertismente si erori ale aplicatiei
-// Fisierele se pastreaza 30 de zile si pot fi consultate de manager din site (pagina /logs).
+// Logging (Serilog): besides the console, plain text files are written, one per day:
+//   logs/activity-YYYYMMDD.log - the users' actions (UserActivity category)
+//   logs/errors-YYYYMMDD.log   - warnings and errors of the application
+// The files are kept for 30 days and the manager can read them on the site (the /logs page).
 // ---------------------------------------------------------------------------
 var logFolder = Path.Combine(builder.Environment.ContentRootPath, ActivityLog.Folder);
 builder.Host.UseSerilog((context, logger) => logger
@@ -43,7 +43,7 @@ builder.Host.UseSerilog((context, logger) => logger
             shared: true,
             outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss} [{Level:u3}] {Message:lj}{NewLine}"))
     .WriteTo.File(
-        Path.Combine(logFolder, "erori-.log"),
+        Path.Combine(logFolder, "errors-.log"),
         restrictedToMinimumLevel: LogEventLevel.Warning,
         rollingInterval: RollingInterval.Day,
         retainedFileCountLimit: 30,
@@ -53,7 +53,7 @@ builder.Host.UseSerilog((context, logger) => logger
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
-// Swagger cu suport pentru JWT (butonul "Authorize" din pagina Swagger)
+// Swagger with JWT support (the "Authorize" button on the Swagger page)
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo
@@ -86,27 +86,27 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 // ---------------------------------------------------------------------------
-// Inregistrarea serviciilor (Dependency Injection), pe straturi.
-//   Singleton = o singura instanta pentru toata aplicatia
-//   Scoped    = o instanta noua pentru fiecare cerere HTTP
+// Service registration (Dependency Injection), by layer.
+//   Singleton = a single instance for the whole application
+//   Scoped    = a new instance for every HTTP request
 // ---------------------------------------------------------------------------
 
-// 1. Persistence: doar retine connection string-ul, deci poate fi Singleton.
+// 1. Persistence: it only keeps the connection string, so it can be a Singleton.
 builder.Services.AddSingleton<RestaurantCarolDbContext>();
 
-// 2. Gateway: repository-uri (acces la date) + servicii externe
+// 2. Gateway: repositories (data access) + external services
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IMenuRepository, MenuRepository>();
 builder.Services.AddScoped<IAddressRepository, AddressRepository>();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
-// HttpClient gestionat de framework (refolosirea conexiunilor), cu limita de timp pentru apelul la Google.
+// HttpClient managed by the framework (connection reuse), with a time limit for the call to Google.
 builder.Services.AddHttpClient<ICaptchaVerifier, RecaptchaVerifier>(client => client.Timeout = TimeSpan.FromSeconds(10));
 
-// 3. Infrastructure: token JWT, hash parole
+// 3. Infrastructure: JWT token, password hashing
 builder.Services.AddInfrastructureServices();
 
-// 4. API: servicii cu regulile aplicatiei
+// 4. API: services with the application rules
 var orderSettings = builder.Configuration.GetSection(OrderSettings.SectionName).Get<OrderSettings>() ?? new OrderSettings();
 builder.Services.AddSingleton(orderSettings);
 builder.Services.AddSingleton<OrderPricingCalculator>();
@@ -116,9 +116,9 @@ builder.Services.AddScoped<AddressService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<ImageUploadService>();
 
-// CORS: browserul permite site-ului Blazor (alt port = alta "origine") sa apeleze API-ul.
-// Doar site-urile din lista (Cors:AllowedOrigins), nu oricare: un site strain nu poate citi
-// raspunsurile API-ului. Aceeasi lista e folosita si de protectia CSRF.
+// CORS: the browser lets the Blazor site (another port = another "origin") call the API.
+// Only the sites in the list (Cors:AllowedOrigins), not any site: a foreign site cannot read
+// the API responses. The same list is used by the CSRF protection.
 var allowedOrigins = new AllowedOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>());
 builder.Services.AddSingleton(allowedOrigins);
 builder.Services.AddCors(options =>
@@ -132,14 +132,14 @@ builder.Services.AddCors(options =>
 });
 
 // ---------------------------------------------------------------------------
-// Autentificare JWT
+// JWT authentication
 // ---------------------------------------------------------------------------
 var jwtSettings = builder.Configuration.GetSection("Jwt");
 var secretKey = jwtSettings["Key"]
     ?? throw new InvalidOperationException(
         "JWT Key is missing. Set 'Jwt:Key' in appsettings.Development.json or the 'Jwt__Key' environment variable.");
 
-// HMAC-SHA256 are nevoie de o cheie de minim 256 de biti (32 de octeti).
+// HMAC-SHA256 needs a key of at least 256 bits (32 bytes).
 if (Encoding.UTF8.GetByteCount(secretKey) < 32)
     throw new InvalidOperationException("JWT Key must be at least 32 bytes long.");
 
@@ -166,31 +166,31 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
-// Limitarea cererilor: maxim 100 de cereri pe minut pentru fiecare client (vezi RateLimitingSetup).
+// Rate limiting: at most 100 requests per minute for each client (see RateLimitingSetup).
 builder.Services.AddApiRateLimiting();
 
 var app = builder.Build();
 
 // ---------------------------------------------------------------------------
-// Pipeline-ul HTTP: ordinea conteaza, fiecare cerere trece prin verigi in ordine.
+// HTTP pipeline: the order matters, every request goes through the links in order.
 // ---------------------------------------------------------------------------
-app.UseMiddleware<SecurityHeadersMiddleware>(); // antete de securitate pe orice raspuns, inclusiv erori
+app.UseMiddleware<SecurityHeadersMiddleware>(); // security headers on every response, errors included
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseHsts(); // browserul va folosi doar HTTPS pentru API
+    app.UseHsts(); // the browser will use only HTTPS for the API
 }
 
-// Regulile de acces din .htaccess (format Apache mod_rewrite): fisiere ascunse, jurnale,
-// configurari si orice fisier din /uploads care nu e imagine -> 403.
+// The access rules from .htaccess (Apache mod_rewrite format): hidden files, logs,
+// configuration and any file in /uploads that is not an image -> 403.
 using (var htaccess = File.OpenText(Path.Combine(app.Environment.ContentRootPath, ".htaccess")))
 {
     app.UseRewriter(new RewriteOptions().AddApacheModRewrite(htaccess));
 }
 
-// Imaginile incarcate (wwwroot/uploads) sunt servite ca fisiere statice, la adresa /uploads/...
-// Doar acest folder este expus (nu tot proiectul), iar extensiile sunt deja filtrate la incarcare.
+// Uploaded images (wwwroot/uploads) are served as static files, at /uploads/...
+// Only this folder is exposed (not the whole project), and the extensions are already filtered on upload.
 var uploadsFolder = Path.Combine(app.Environment.ContentRootPath, "wwwroot", ImageUploadService.FolderName);
 Directory.CreateDirectory(uploadsFolder);
 app.UseStaticFiles(new StaticFileOptions
@@ -209,12 +209,12 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("AllowBlazorClient");
-app.UseRateLimiter(); // dupa CORS: si raspunsul 429 primeste antetele CORS, deci site-ul poate citi mesajul
-app.UseMiddleware<CsrfProtectionMiddleware>(); // blocheaza cererile de modificare venite de pe alte site-uri
+app.UseRateLimiter(); // after CORS: the 429 response gets the CORS headers too, so the site can read the message
+app.UseMiddleware<CsrfProtectionMiddleware>(); // blocks modifying requests coming from other sites
 
-app.UseAuthentication(); // cine esti? (citeste si verifica tokenul)
-app.UseMiddleware<UserActivityMiddleware>(); // jurnalul de activitate (dupa autentificare: stim cine e)
-app.UseAuthorization();  // ai voie? (verifica [Authorize] si rolurile)
+app.UseAuthentication(); // who are you? (reads and checks the token)
+app.UseMiddleware<UserActivityMiddleware>(); // activity log (after authentication: we know who it is)
+app.UseAuthorization();  // are you allowed? (checks [Authorize] and the roles)
 
 app.MapControllers();
 

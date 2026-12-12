@@ -10,7 +10,7 @@ using SixLabors.ImageSharp.PixelFormats;
 
 namespace RestaurantCarol.Infrastructure.Security;
 
-/// <summary>Ce a gasit si a eliminat <see cref="ImageSanitizer"/> dintr-o imagine.</summary>
+/// <summary>What <see cref="ImageSanitizer"/> found and removed from an image.</summary>
 public sealed record ImageSanitizeReport(
     int Width,
     int Height,
@@ -19,25 +19,25 @@ public sealed record ImageSanitizeReport(
     long TrailingBytesRemoved,
     bool MetadataRemoved)
 {
-    /// <summary>Imaginea continea date in afara pixelilor (posibil continut ascuns).</summary>
+    /// <summary>The image contained data outside the pixels (possibly hidden content).</summary>
     public bool Suspicious => TrailingBytesRemoved > 0 || MetadataRemoved;
 }
 
 /// <summary>
-/// Protectie impotriva steganografiei (date ascunse intr-o imagine aparent nevinovata).
+/// Protection against steganography (data hidden in an apparently innocent image).
 ///
-/// O imagine incarcata NU se salveaza asa cum a venit. Este decodata in pixeli si reconstruita
-/// ("Content Disarm and Reconstruction"), ceea ce elimina cele trei locuri obisnuite de ascundere:
-///  1. date lipite DUPA sfarsitul imaginii (ex: o arhiva .zip sau un script dupa marcajul IEND/EOI);
-///  2. metadate (EXIF, XMP, IPTC, comentarii, profile ICC) - pot contine orice text;
-///  3. bitul cel mai putin semnificativ (LSB) al fiecarui canal de culoare - metoda clasica de
-///     ascundere a unui mesaj in pixeli: acesti biti sunt inlocuiti cu valori aleatoare.
-///     Diferenta de culoare este de cel mult 1 din 255, deci invizibila, dar mesajul este distrus.
-/// In plus, imaginile cu dimensiuni uriase sunt respinse (protectie "decompression bomb").
+/// An uploaded image is NOT saved as received. It is decoded to pixels and rebuilt
+/// ("Content Disarm and Reconstruction"), which removes the three usual hiding places:
+///  1. data appended AFTER the end of the image (e.g. a .zip archive or a script after the IEND/EOI marker);
+///  2. metadata (EXIF, XMP, IPTC, comments, ICC profiles) - they can contain any text;
+///  3. the least significant bit (LSB) of every colour channel - the classic way of
+///     hiding a message in pixels: these bits are replaced with random values.
+///     The colour difference is at most 1 in 255, so it is invisible, but the message is destroyed.
+/// In addition, images with huge dimensions are rejected ("decompression bomb" protection).
 /// </summary>
 public static class ImageSanitizer
 {
-    /// <summary>Latimea / inaltimea maxima acceptata, in pixeli.</summary>
+    /// <summary>The maximum accepted width / height, in pixels.</summary>
     public const int MaxDimension = 6000;
 
     public static async Task<ImageSanitizeReport> SanitizeAsync(byte[] original, string extension, Stream output)
@@ -47,7 +47,7 @@ public static class ImageSanitizer
         var info = TryIdentify(original);
         if (info.Width > MaxDimension || info.Height > MaxDimension)
             throw new ValidationBadRequestException(
-                $"Imaginea are {info.Width}x{info.Height} pixeli. Dimensiunea maxima este {MaxDimension}x{MaxDimension}.");
+                $"The image has {info.Width}x{info.Height} pixels. The maximum size is {MaxDimension}x{MaxDimension}.");
 
         using var image = Load(original);
 
@@ -66,18 +66,18 @@ public static class ImageSanitizer
     }
 
     /// <summary>
-    /// Cati octeti se afla dupa sfarsitul "oficial" al imaginii. Un fisier normal are 0;
-    /// orice altceva inseamna date atasate la final, pe care programele de vizualizare le ignora.
+    /// How many bytes are after the "official" end of the image. A normal file has 0;
+    /// anything else means data attached at the end, which image viewers ignore.
     /// </summary>
     public static long CountTrailingBytes(byte[] data, string extension)
     {
         long end = extension switch
         {
-            // PNG: ultimul bloc este IEND (4 octeti lungime + "IEND" + 4 octeti CRC)
+            // PNG: the last chunk is IEND (4 length bytes + "IEND" + 4 CRC bytes)
             ".png" => LastIndexOf(data, "IEND"u8) is var i and >= 0 ? i + 4 + 4 : data.Length,
-            // JPEG: se termina cu marcajul EOI (FF D9)
+            // JPEG: ends with the EOI marker (FF D9)
             ".jpg" or ".jpeg" => LastIndexOf(data, new byte[] { 0xFF, 0xD9 }) is var j and >= 0 ? j + 2 : data.Length,
-            // WebP: antetul RIFF contine lungimea exacta a fisierului (octetii 4-7) + 8
+            // WebP: the RIFF header contains the exact file length (bytes 4-7) + 8
             ".webp" => data.Length >= 12 ? (long)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4, 4)) + 8 : data.Length,
             _ => data.Length
         };
@@ -92,7 +92,7 @@ public static class ImageSanitizer
         }
         catch (Exception ex) when (ex is UnknownImageFormatException or InvalidImageContentException or ImageFormatException)
         {
-            throw new ValidationBadRequestException("Imaginea este deteriorata sau nu poate fi citita.");
+            throw new ValidationBadRequestException("The image is damaged or cannot be read.");
         }
     }
 
@@ -100,12 +100,12 @@ public static class ImageSanitizer
     {
         try
         {
-            // doar primul cadru: o imagine animata nu poate ascunde date in cadrele urmatoare
+            // only the first frame: an animated image cannot hide data in the following frames
             return Image.Load<Rgba32>(new DecoderOptions { MaxFrames = 1 }, data);
         }
         catch (Exception ex) when (ex is UnknownImageFormatException or InvalidImageContentException or ImageFormatException)
         {
-            throw new ValidationBadRequestException("Imaginea este deteriorata sau nu poate fi citita.");
+            throw new ValidationBadRequestException("The image is damaged or cannot be read.");
         }
     }
 
@@ -130,13 +130,13 @@ public static class ImageSanitizer
         });
     }
 
-    // SkipMetadata: fisierul nou contine doar pixelii, fara EXIF / XMP / IPTC / comentarii.
+    // SkipMetadata: the new file contains only the pixels, without EXIF / XMP / IPTC / comments.
     private static IImageEncoder CreateEncoder(string extension) => extension switch
     {
         ".png" => new PngEncoder { SkipMetadata = true },
         ".jpg" or ".jpeg" => new JpegEncoder { Quality = 90, SkipMetadata = true },
         ".webp" => new WebpEncoder { Quality = 90, FileFormat = WebpFileFormatType.Lossy, SkipMetadata = true },
-        _ => throw new ValidationBadRequestException("Format de imagine nepermis.")
+        _ => throw new ValidationBadRequestException("Image format not allowed.")
     };
 
     private static int LastIndexOf(byte[] data, ReadOnlySpan<byte> pattern) => data.AsSpan().LastIndexOf(pattern);

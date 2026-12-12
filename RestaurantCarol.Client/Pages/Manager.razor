@@ -3,94 +3,77 @@
 @inject IOrderHttpClient OrderClient
 @inject IDishAdminHttpClient DishAdminClient
 
-<PageTitle>Panou manager - Restaurant Carol</PageTitle>
+<PageTitle>Manager panel - Restaurant Carol</PageTitle>
 
-<div class="restaurant-background-page">
-    <PageHeader Title="Panou manager" Subtitle="Comenzi, meniu si stocuri">
-        <a href="dishes">Gestionare meniu</a>
-        <a href="logs">Jurnal activitate</a>
-        <a href="chef">Bucatarie</a>
-        <a href="delivery">Livrari</a>
-    </PageHeader>
+<PageHeader Title="Manager panel" Subtitle="Orders, menu and stock">
+    <NavLinkButton Href="dishes" Icon="@Icons.Material.Filled.MenuBook">Menu management</NavLinkButton>
+    <NavLinkButton Href="logs" Icon="@Icons.Material.Filled.ListAlt">Activity log</NavLinkButton>
+    <NavLinkButton Href="chef" Icon="@Icons.Material.Filled.SoupKitchen">Kitchen</NavLinkButton>
+    <NavLinkButton Href="delivery" Icon="@Icons.Material.Filled.DeliveryDining">Deliveries</NavLinkButton>
+</PageHeader>
 
-    <section class="carol-panel">
-        @if (message is not null)
-        {
-            <div class="@(messageIsError ? "carol-alert-danger" : "carol-alert-success") wide" role="alert">@message</div>
-        }
+<PagePanel>
+    <StatusMessage @bind-Text="message" IsError="messageIsError" />
 
-        @if (orders is not null)
-        {
-            <div class="stat-grid">
-                <div class="stat-card"><span class="stat-value">@orders.Count(o => !IsFinal(o.Status))</span><span class="stat-label">comenzi active</span></div>
-                <div class="stat-card"><span class="stat-value">@DeliveredToday.Count()</span><span class="stat-label">livrate azi</span></div>
-                <div class="stat-card"><span class="stat-value">@DeliveredToday.Sum(o => o.Total).ToString("0.00")</span><span class="stat-label">lei incasati azi</span></div>
-                <div class="stat-card"><span class="stat-value">@lowStock.Count</span><span class="stat-label">preparate cu stoc redus</span></div>
-            </div>
-        }
+    @if (orders is not null)
+    {
+        <MudGrid Class="mb-4">
+            <MudItem xs="6" md="3"><StatCard Value="@orders.Count(o => !IsFinal(o.Status)).ToString()" Label="active orders" /></MudItem>
+            <MudItem xs="6" md="3"><StatCard Value="@DeliveredToday.Count().ToString()" Label="delivered today" /></MudItem>
+            <MudItem xs="6" md="3"><StatCard Value="@DeliveredToday.Sum(o => o.Total).ToString("0.00")" Label="RON collected today" /></MudItem>
+            <MudItem xs="6" md="3"><StatCard Value="@lowStock.Count.ToString()" Label="dishes with low stock" /></MudItem>
+        </MudGrid>
+    }
 
-        <div class="carol-toolbar">
-            <h2>Comenzi</h2>
-            <label class="carol-check">
-                <input type="checkbox" checked="@activeOnly" @onchange="ToggleActiveOnly" /> Doar comenzile active
-            </label>
-            <button type="button" class="btn-table" @onclick="LoadAsync">Reimprospateaza</button>
-        </div>
+    <PanelToolbar Title="Orders" OnRefresh="LoadAsync">
+        <MudSwitch T="bool" @bind-Value="activeOnly" Color="Color.Primary" Label="Active orders only" />
+    </PanelToolbar>
 
-        @if (orders is null)
-        {
-            <p class="carol-empty">Se incarca comenzile...</p>
-        }
-        else
-        {
-            <OrdersTable Orders="VisibleOrders" ShowCustomer="true"
-                         Caption="@(activeOnly ? "Comenzi active" : "Toate comenzile")"
-                         EmptyText="Nu exista comenzi pentru filtrul ales.">
-                <Actions Context="order">
-                    <OrderStaffActions Order="order" IsManager="true"
-                                       OnChanged="OnOrderChangedAsync" OnError="msg => ShowMessage(msg, true)" />
-                </Actions>
-            </OrdersTable>
-        }
+    @if (orders is null)
+    {
+        <LoadingText>Loading the orders...</LoadingText>
+    }
+    else
+    {
+        <OrdersTable Orders="VisibleOrders" ShowCustomer="true"
+                     Caption="@(activeOnly ? "Active orders" : "All orders")"
+                     EmptyText="There are no orders for the chosen filter.">
+            <Actions Context="order">
+                <OrderStaffActions Order="order" IsManager="true"
+                                   OnChanged="OnOrderChangedAsync" OnError="msg => ShowMessage(msg, true)" />
+            </Actions>
+        </OrdersTable>
+    }
 
-        <h2>Stoc redus</h2>
-        @if (lowStock.Count == 0)
-        {
-            <p class="carol-empty">Toate preparatele au stoc suficient.</p>
-        }
-        else
-        {
-            <div class="table-wrap">
-                <table class="carol-table">
-                    <caption>Preparate care se pot termina curand</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Preparat</th>
-                            <th scope="col">Categorie</th>
-                            <th scope="col" class="num">Stoc (g/ml)</th>
-                            <th scope="col" class="num">Portii ramase</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var dish in lowStock)
-                        {
-                            <tr @key="dish.Id">
-                                <td data-label="Preparat"><a href="dishes?edit=@dish.Id">@dish.Name</a></td>
-                                <td data-label="Categorie">@dish.CategoryName</td>
-                                <td data-label="Stoc" class="num">@dish.TotalStock</td>
-                                <td data-label="Portii" class="num">@(dish.PortionSize > 0 ? dish.TotalStock / dish.PortionSize : 0)</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-    </section>
-</div>
+    <MudDivider Class="my-6" />
+    <PanelToolbar Title="Low stock" />
+    @if (lowStock.Count == 0)
+    {
+        <MudText Class="carol-empty">All dishes have enough stock.</MudText>
+    }
+    else
+    {
+        <MudTable T="DishDto" Items="lowStock" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm"
+                  aria-label="Dishes that may run out soon" Class="carol-table">
+            <HeaderContent>
+                <MudTh>Dish</MudTh>
+                <MudTh>Category</MudTh>
+                <MudTh Style="text-align: right">Stock (g/ml)</MudTh>
+                <MudTh Style="text-align: right">Portions left</MudTh>
+            </HeaderContent>
+            <RowTemplate Context="dish">
+                <MudTd DataLabel="Dish"><MudLink Href="@($"dishes?edit={dish.Id}")">@dish.Name</MudLink></MudTd>
+                <MudTd DataLabel="Category">@dish.CategoryName</MudTd>
+                <MudTd DataLabel="Stock" Style="text-align: right">@dish.TotalStock</MudTd>
+                <MudTd DataLabel="Portions" Style="text-align: right">@(dish.PortionSize > 0 ? dish.TotalStock / dish.PortionSize : 0)</MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</PagePanel>
 
 @code {
-    // Se incarca mereu TOATE comenzile; filtrul "doar active" se aplica in browser.
-    // Asa statisticile "livrate azi" sunt corecte indiferent de filtru.
+    // ALL orders are always loaded; the "active only" filter is applied in the browser.
+    // This way the "delivered today" statistics are correct whatever the filter.
     private List<OrderDto>? orders;
     private List<DishDto> lowStock = new();
     private bool activeOnly = true;
@@ -118,8 +101,7 @@
         if (stockResult.Success) lowStock = stockResult.Data ?? new();
     }
 
-    private void ToggleActiveOnly(ChangeEventArgs e) => activeOnly = e.Value is true;
-
+    
     private async Task OnOrderChangedAsync(string text)
     {
         ShowMessage(text, false);

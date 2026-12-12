@@ -4,53 +4,44 @@
 @inject IOrderHttpClient OrderClient
 @inject IDishAdminHttpClient DishAdminClient
 
-<PageTitle>Bucatarie - Restaurant Carol</PageTitle>
+<PageTitle>Kitchen - Restaurant Carol</PageTitle>
 
-<div class="restaurant-background-page">
-    <PageHeader Title="Bucatarie" Subtitle="Comenzile care trebuie pregatite">
-        <a href="dishes">Gestionare meniu</a>
-        @if (isManager)
-        {
-            <a href="manager">Panou manager</a>
-        }
-    </PageHeader>
+<PageHeader Title="Kitchen" Subtitle="The orders that must be prepared">
+    <NavLinkButton Href="dishes" Icon="@Icons.Material.Filled.MenuBook">Menu management</NavLinkButton>
+    @if (isManager)
+    {
+        <NavLinkButton Href="manager" Icon="@Icons.Material.Filled.Dashboard">Manager panel</NavLinkButton>
+    }
+</PageHeader>
 
-    <section class="carol-panel">
-        @if (message is not null)
-        {
-            <div class="@(messageIsError ? "carol-alert-danger" : "carol-alert-success") wide" role="alert">@message</div>
-        }
+<PagePanel>
+    <StatusMessage @bind-Text="message" IsError="messageIsError" />
 
-        @if (lowStock.Count > 0)
-        {
-            <div class="carol-alert-warning wide" role="status">
-                <strong>Stoc redus:</strong> @string.Join(", ", lowStock.Select(d => $"{d.Name} ({d.TotalStock} g)"))
-                — <a href="dishes">actualizeaza stocul</a>
-            </div>
-        }
+    @if (lowStock.Count > 0)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-4">
+            Low stock: @string.Join(", ", lowStock.Select(d => $"{d.Name} ({d.TotalStock} g)")) —
+            <MudLink Href="dishes" Color="Color.Inherit" Underline="Underline.Always">update the stock</MudLink>
+        </MudAlert>
+    }
 
-        <div class="carol-toolbar">
-            <h2>Comenzi active</h2>
-            <span class="carol-hint">Se actualizeaza automat la 30 de secunde</span>
-            <button type="button" class="btn-table" @onclick="LoadAsync" disabled="@isLoading">Reimprospateaza</button>
-        </div>
+    <PanelToolbar Title="Active orders" Hint="Updates automatically every 30 seconds" Busy="isLoading" OnRefresh="LoadAsync" />
 
-        @if (orders is null)
-        {
-            <p class="carol-empty">Se incarca comenzile...</p>
-        }
-        else
-        {
-            <OrdersTable Orders="orders" ShowCustomer="true" Caption="Comenzi inregistrate, in pregatire si plecate"
-                         EmptyText="Nu exista comenzi active. Comenzile noi apar aici automat.">
-                <Actions Context="order">
-                    <OrderStaffActions Order="order" IsManager="isManager"
-                                       OnChanged="OnOrderChangedAsync" OnError="msg => ShowMessage(msg, true)" />
-                </Actions>
-            </OrdersTable>
-        }
-    </section>
-</div>
+    @if (orders is null)
+    {
+        <LoadingText>Loading the orders...</LoadingText>
+    }
+    else
+    {
+        <OrdersTable Orders="orders" ShowCustomer="true" Caption="Registered, preparing and outgoing orders"
+                     EmptyText="There are no active orders. New orders appear here automatically.">
+            <Actions Context="order">
+                <OrderStaffActions Order="order" IsManager="isManager"
+                                   OnChanged="OnOrderChangedAsync" OnError="msg => ShowMessage(msg, true)" />
+            </Actions>
+        </OrdersTable>
+    }
+</PagePanel>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
@@ -76,7 +67,7 @@
 
     private async Task LoadAsync()
     {
-        if (isLoading) return;   // nu pornim o a doua incarcare peste una in curs
+        if (isLoading) return;   // we do not start a second load on top of one in progress
         isLoading = true;
         try
         {

@@ -7,11 +7,11 @@ using RestaurantCarol.Client.Auth;
 namespace RestaurantCarol.Client.Services;
 
 /// <summary>
-/// Clasa de baza (abstracta) pentru clientii HTTP care cer autentificare.
-/// Contine o singura data logica comuna: trimiterea cererii, citirea JSON-ului
-/// si transformarea erorilor (401, 403, 400, 404, 500, server oprit) in mesaje.
-/// Clasele derivate (OrderHttpClient, AddressHttpClient, DishAdminHttpClient)
-/// scriu doar URL-ul si tipul raspunsului.
+/// The (abstract) base class for the HTTP clients that need authentication.
+/// It holds the common logic only once: sending the request, reading the JSON
+/// and turning the errors (401, 403, 400, 404, 500, server down) into messages.
+/// The derived classes (OrderHttpClient, AddressHttpClient, DishAdminHttpClient)
+/// only write the URL and the response type.
 /// </summary>
 public abstract class ApiClientBase
 {
@@ -30,7 +30,7 @@ public abstract class ApiClientBase
     protected Task<ApiResult<T>> PostAsync<T>(string url, object? body = null) =>
         SendAsync<T>(() => body is null ? Http.PostAsync(url, null) : Http.PostAsJsonAsync(url, body));
 
-    /// <summary>Trimite un continut gata construit (ex: formular multipart cu un fisier).</summary>
+    /// <summary>Sends ready-built content (e.g. a multipart form with a file).</summary>
     protected Task<ApiResult<T>> PostContentAsync<T>(string url, HttpContent content) =>
         SendAsync<T>(() => Http.PostAsync(url, content));
 
@@ -49,19 +49,19 @@ public abstract class ApiClientBase
         }
         catch (HttpRequestException)
         {
-            // cererea nici nu a ajuns la server (API oprit, fara internet, CORS)
-            return ApiResult<T>.Fail("Serverul nu raspunde. Verifica conexiunea si incearca din nou.");
+            // the request did not even reach the server (API down, no internet, CORS)
+            return ApiResult<T>.Fail("The server is not responding. Check the connection and try again.");
         }
         catch (TaskCanceledException)
         {
-            return ApiResult<T>.Fail("Serverul a raspuns prea greu. Incearca din nou.");
+            return ApiResult<T>.Fail("The server took too long to answer. Try again.");
         }
 
         using (response)
         {
             if (response.IsSuccessStatusCode)
             {
-                // 204 No Content: nu exista corp de citit (ex: stergere reusita)
+                // 204 No Content: there is no body to read (e.g. a successful delete)
                 if (response.StatusCode == HttpStatusCode.NoContent)
                     return ApiResult<T>.Ok(default);
 
@@ -71,18 +71,18 @@ public abstract class ApiClientBase
                 }
                 catch (JsonException)
                 {
-                    return ApiResult<T>.Fail("Serverul a trimis un raspuns neasteptat.");
+                    return ApiResult<T>.Fail("The server sent an unexpected response.");
                 }
             }
 
             switch (response.StatusCode)
             {
                 case HttpStatusCode.Unauthorized:
-                    // token expirat sau invalid: il stergem, iar paginile protejate vor cere logarea
+                    // expired or invalid token: we delete it, and the protected pages will ask for login
                     await _authStateProvider.MarkUserAsLoggedOut();
-                    return ApiResult<T>.Fail("Sesiunea a expirat. Autentifica-te din nou.");
+                    return ApiResult<T>.Fail("The session has expired. Please log in again.");
                 case HttpStatusCode.Forbidden:
-                    return ApiResult<T>.Fail("Contul tau nu are dreptul sa faca aceasta actiune.");
+                    return ApiResult<T>.Fail("Your account is not allowed to perform this action.");
                 default:
                     return ApiResult<T>.Fail(await ReadErrorMessageAsync(response));
             }
@@ -90,13 +90,13 @@ public abstract class ApiClientBase
     }
 
     /// <summary>
-    /// API-ul trimite erorile in doua forme:
-    ///  1) { "message": "..." }                       - din ExceptionHandlingMiddleware
-    ///  2) { "errors": { "Camp": ["mesaj", ...] } }   - validarea automata [ApiController]
+    /// The API sends errors in two forms:
+    ///  1) { "message": "..." }                       - from ExceptionHandlingMiddleware
+    ///  2) { "errors": { "Field": ["message", ...] } } - automatic [ApiController] validation
     /// </summary>
     private static async Task<string> ReadErrorMessageAsync(HttpResponseMessage response)
     {
-        var fallback = $"Operatia nu a reusit (cod {(int)response.StatusCode}). Incearca din nou.";
+        var fallback = $"The operation did not succeed (code {(int)response.StatusCode}). Try again.";
         try
         {
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -120,7 +120,7 @@ public abstract class ApiClientBase
         }
         catch (JsonException)
         {
-            // corpul nu era JSON (ex: pagina HTML de eroare a unui proxy)
+            // the body was not JSON (e.g. a proxy's HTML error page)
         }
         return fallback;
     }

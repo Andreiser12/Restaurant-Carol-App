@@ -17,9 +17,9 @@ public class MenuRepository : BaseRepository, IMenuRepository
     public async Task<List<Category>> GetCategoriesAsync(CategoryType? type = null)
     {
         await using var connection = await OpenConnectionAsync();
-        await using var command = Procedure(connection, type.HasValue ? "GetCategoriiByTip" : "GetAllCategorii");
+        await using var command = Procedure(connection, type.HasValue ? "GetCategoriesByType" : "GetAllCategories");
         if (type.HasValue)
-            command.Parameters.Add(new SqlParameter("@tip", DbEnumMapper.ToDb(type.Value)));
+            command.Parameters.Add(new SqlParameter("@type", DbEnumMapper.ToDb(type.Value)));
 
         var list = new List<Category>();
         await using var reader = await command.ExecuteReaderAsync();
@@ -27,9 +27,9 @@ public class MenuRepository : BaseRepository, IMenuRepository
         {
             list.Add(new Category
             {
-                Id = reader.GetInt32(reader.GetOrdinal("IdCategorie")),
-                Name = reader.GetString(reader.GetOrdinal("Denumire")),
-                Type = DbEnumMapper.ToCategoryType(reader.GetString(reader.GetOrdinal("Tip"))),
+                Id = reader.GetInt32(reader.GetOrdinal("CategoryId")),
+                Name = reader.GetString(reader.GetOrdinal("Name")),
+                Type = DbEnumMapper.ToCategoryType(reader.GetString(reader.GetOrdinal("Type"))),
                 ImagePath = "images/carol_logo.png"
             });
         }
@@ -39,11 +39,11 @@ public class MenuRepository : BaseRepository, IMenuRepository
     public async Task<List<Dish>> GetDishesAsync(int? categoryId = null, string? search = null, List<int>? excludedAllergenIds = null)
     {
         List<Dish> dishes = categoryId.HasValue
-            ? await QueryDishesAsync("GetPreparateByCategorie", new SqlParameter("@idCategorie", categoryId.Value))
-            : await QueryDishesAsync("GetAllPreparate");
+            ? await QueryDishesAsync("GetDishesByCategory", new SqlParameter("@categoryId", categoryId.Value))
+            : await QueryDishesAsync("GetAllDishes");
 
-        // Filtrarea se face in memorie: meniul unui restaurant are zeci de preparate,
-        // deci costul (O(n)) e neglijabil fata de un drum in plus pana la baza de date.
+        // Filtering is done in memory: a restaurant menu has tens of dishes,
+        // so the cost (O(n)) is negligible compared with an extra round trip to the database.
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -55,7 +55,7 @@ public class MenuRepository : BaseRepository, IMenuRepository
 
         if (excludedAllergenIds is { Count: > 0 })
         {
-            // HashSet: verificarea "contine?" este O(1), fata de O(k) pe o lista.
+            // HashSet: the "contains?" check is O(1), compared with O(k) on a list.
             var excluded = excludedAllergenIds.ToHashSet();
             dishes = dishes.Where(d => !d.AllergenIds.Any(excluded.Contains)).ToList();
         }
@@ -65,25 +65,25 @@ public class MenuRepository : BaseRepository, IMenuRepository
 
     public async Task<List<Dish>> GetPopularDishesAsync(int top = 3)
     {
-        var dishes = await QueryDishesAsync("GetTopPreparatePopulare", new SqlParameter("@top", top));
+        var dishes = await QueryDishesAsync("GetTopPopularDishes", new SqlParameter("@top", top));
         if (dishes.Count == 0)
         {
-            // Inca nu exista comenzi: afisam primele preparate din meniu.
-            dishes = (await QueryDishesAsync("GetAllPreparate")).Take(top).ToList();
+            // No orders yet: show the first dishes of the menu.
+            dishes = (await QueryDishesAsync("GetAllDishes")).Take(top).ToList();
         }
         return dishes;
     }
 
     public async Task<Dish?> GetDishByIdAsync(int id)
     {
-        var dishes = await QueryDishesAsync("GetPreparatById", new SqlParameter("@idPreparat", id));
+        var dishes = await QueryDishesAsync("GetDishById", new SqlParameter("@dishId", id));
         return dishes.FirstOrDefault();
     }
 
     public async Task<List<Allergen>> GetAllergensAsync()
     {
         await using var connection = await OpenConnectionAsync();
-        await using var command = Procedure(connection, "GetAllAlergeni");
+        await using var command = Procedure(connection, "GetAllAllergens");
 
         var list = new List<Allergen>();
         await using var reader = await command.ExecuteReaderAsync();
@@ -91,8 +91,8 @@ public class MenuRepository : BaseRepository, IMenuRepository
         {
             list.Add(new Allergen
             {
-                Id = reader.GetInt32(reader.GetOrdinal("IdAlergen")),
-                Name = reader.GetString(reader.GetOrdinal("Denumire"))
+                Id = reader.GetInt32(reader.GetOrdinal("AllergenId")),
+                Name = reader.GetString(reader.GetOrdinal("Name"))
             });
         }
         return list;
@@ -101,20 +101,20 @@ public class MenuRepository : BaseRepository, IMenuRepository
     public async Task<bool> IsDishNameTakenAsync(string name, int excludeDishId)
     {
         await using var connection = await OpenConnectionAsync();
-        await using var command = Procedure(connection, "CheckDenumirePreparatDuplicate");
-        command.Parameters.Add(new SqlParameter("@denumire", name));
-        command.Parameters.Add(new SqlParameter("@idExclude", excludeDishId));
+        await using var command = Procedure(connection, "CheckDishNameDuplicate");
+        command.Parameters.Add(new SqlParameter("@name", name));
+        command.Parameters.Add(new SqlParameter("@excludeId", excludeDishId));
         return Convert.ToInt32(await command.ExecuteScalarAsync()) == 1;
     }
 
     public async Task<int> AddDishAsync(Dish dish)
     {
         await using var connection = await OpenConnectionAsync();
-        await using var command = Procedure(connection, "AddPreparat");
+        await using var command = Procedure(connection, "AddDish");
         AddDishParameters(command, dish);
-        command.Parameters.Add(new SqlParameter("@cantitateTotala", (decimal)dish.TotalStock));
-        command.Parameters.Add(new SqlParameter("@caleFotografie", DbValue(ToDbImagePath(dish.ImagePath))));
-        var idParam = OutputInt("@idPreparat");
+        command.Parameters.Add(new SqlParameter("@stockQuantity", (decimal)dish.TotalStock));
+        command.Parameters.Add(new SqlParameter("@photoPath", DbValue(ToDbImagePath(dish.ImagePath))));
+        var idParam = OutputInt("@dishId");
         command.Parameters.Add(idParam);
 
         await command.ExecuteNonQueryAsync();
@@ -126,12 +126,12 @@ public class MenuRepository : BaseRepository, IMenuRepository
         var dbImagePath = ToDbImagePath(dish.ImagePath);
 
         await using var connection = await OpenConnectionAsync();
-        await using var command = Procedure(connection, "UpdatePreparat");
-        command.Parameters.Add(new SqlParameter("@idPreparat", dish.Id));
+        await using var command = Procedure(connection, "UpdateDish");
+        command.Parameters.Add(new SqlParameter("@dishId", dish.Id));
         AddDishParameters(command, dish);
-        command.Parameters.Add(new SqlParameter("@caleFotografie", DbValue(dbImagePath)));
-        command.Parameters.Add(new SqlParameter("@actiunePoza", dbImagePath == null ? "sterge" : "inlocuieste"));
-        command.Parameters.Add(new SqlParameter("@cantitateTotala", (decimal)dish.TotalStock));
+        command.Parameters.Add(new SqlParameter("@photoPath", DbValue(dbImagePath)));
+        command.Parameters.Add(new SqlParameter("@photoAction", dbImagePath == null ? "remove" : "replace"));
+        command.Parameters.Add(new SqlParameter("@stockQuantity", (decimal)dish.TotalStock));
 
         await command.ExecuteNonQueryAsync();
     }
@@ -139,9 +139,9 @@ public class MenuRepository : BaseRepository, IMenuRepository
     public async Task<string?> DeleteDishAsync(int id)
     {
         await using var connection = await OpenConnectionAsync();
-        await using var command = Procedure(connection, "DeletePreparat");
-        command.Parameters.Add(new SqlParameter("@idPreparat", id));
-        var photoParam = new SqlParameter("@calePozaDeStersOutput", SqlDbType.NVarChar, 500)
+        await using var command = Procedure(connection, "DeleteDish");
+        command.Parameters.Add(new SqlParameter("@dishId", id));
+        var photoParam = new SqlParameter("@deletedPhotoPathOutput", SqlDbType.NVarChar, 500)
         {
             Direction = ParameterDirection.Output
         };
@@ -152,30 +152,30 @@ public class MenuRepository : BaseRepository, IMenuRepository
     }
 
     public Task<List<Dish>> GetLowStockDishesAsync(int threshold) =>
-        // procedura intoarce acum toate coloanele din view-ul PreparatDetalii
-        // (categorie, poza, alergeni), deci folosim acelasi mapper ca restul meniului
-        QueryDishesAsync("GetPreparateStocRedus", new SqlParameter("@prag", threshold));
+        // the procedure returns all the columns of the DishDetails view
+        // (category, photo, allergens), so the same mapper as the rest of the menu is used
+        QueryDishesAsync("GetLowStockDishes", new SqlParameter("@threshold", threshold));
 
     // ---------------------------------------------------------------------
 
     private static void AddDishParameters(SqlCommand command, Dish dish)
     {
-        command.Parameters.Add(new SqlParameter("@denumire", dish.Name));
-        command.Parameters.Add(new SqlParameter("@pret", dish.Price));
-        command.Parameters.Add(new SqlParameter("@cantitatePortie", (decimal)dish.PortionSize));
-        command.Parameters.Add(new SqlParameter("@descriere", DbValue(dish.Description)));
-        command.Parameters.Add(new SqlParameter("@calorii", DbValue(dish.Calories)));
-        command.Parameters.Add(new SqlParameter("@grasimi", DbValue(dish.Fats)));
-        command.Parameters.Add(new SqlParameter("@carbohidrati", DbValue(dish.Carbohydrates)));
-        command.Parameters.Add(new SqlParameter("@proteine", DbValue(dish.Proteins)));
-        command.Parameters.Add(new SqlParameter("@sare", DbValue(dish.Salt)));
-        command.Parameters.Add(new SqlParameter("@idCategorie", dish.CategoryId));
+        command.Parameters.Add(new SqlParameter("@name", dish.Name));
+        command.Parameters.Add(new SqlParameter("@price", dish.Price));
+        command.Parameters.Add(new SqlParameter("@portionSize", (decimal)dish.PortionSize));
+        command.Parameters.Add(new SqlParameter("@description", DbValue(dish.Description)));
+        command.Parameters.Add(new SqlParameter("@calories", DbValue(dish.Calories)));
+        command.Parameters.Add(new SqlParameter("@fat", DbValue(dish.Fats)));
+        command.Parameters.Add(new SqlParameter("@carbohydrates", DbValue(dish.Carbohydrates)));
+        command.Parameters.Add(new SqlParameter("@protein", DbValue(dish.Proteins)));
+        command.Parameters.Add(new SqlParameter("@salt", DbValue(dish.Salt)));
+        command.Parameters.Add(new SqlParameter("@categoryId", dish.CategoryId));
 
         var allergens = new DataTable();
-        allergens.Columns.Add("IdAlergen", typeof(int));
+        allergens.Columns.Add("AllergenId", typeof(int));
         foreach (var id in dish.AllergenIds.Distinct())
             allergens.Rows.Add(id);
-        command.Parameters.Add(TableParameter("@alergeni", "dbo.IdAlergenType", allergens));
+        command.Parameters.Add(TableParameter("@allergens", "dbo.AllergenIdType", allergens));
     }
 
     private async Task<List<Dish>> QueryDishesAsync(string procedureName, params SqlParameter[] parameters)
@@ -209,7 +209,7 @@ public class MenuRepository : BaseRepository, IMenuRepository
     private static Dish MapDish(SqlDataReader reader)
     {
         var allergenIds = new List<int>();
-        var idsText = reader.GetNullableString("IdsAlergeni");
+        var idsText = reader.GetNullableString("AllergenIds");
         if (!string.IsNullOrEmpty(idsText))
         {
             foreach (var part in idsText.Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -221,27 +221,27 @@ public class MenuRepository : BaseRepository, IMenuRepository
 
         return new Dish
         {
-            Id = reader.GetInt32(reader.GetOrdinal("IdPreparat")),
-            Name = reader.GetString(reader.GetOrdinal("Denumire")),
-            Price = reader.GetDecimal(reader.GetOrdinal("Pret")),
-            PortionSize = (int)reader.GetDecimal(reader.GetOrdinal("CantitatePortie")),
-            TotalStock = (int)reader.GetDecimal(reader.GetOrdinal("CantitateTotala")),
-            Description = reader.GetNullableString("Descriere"),
-            Calories = reader.GetNullableInt("Calorii"),
-            Fats = reader.GetNullableDecimal("Grasimi"),
-            Carbohydrates = reader.GetNullableDecimal("Carbohidrati"),
-            Proteins = reader.GetNullableDecimal("Proteine"),
-            Salt = reader.GetNullableDecimal("Sare"),
-            CategoryId = reader.GetInt32(reader.GetOrdinal("IdCategorie")),
-            CategoryName = reader.GetString(reader.GetOrdinal("DenumireCategorie")),
-            ImagePath = ToWebImagePath(reader.GetNullableString("PrimaCalePoza")),
+            Id = reader.GetInt32(reader.GetOrdinal("DishId")),
+            Name = reader.GetString(reader.GetOrdinal("Name")),
+            Price = reader.GetDecimal(reader.GetOrdinal("Price")),
+            PortionSize = (int)reader.GetDecimal(reader.GetOrdinal("PortionSize")),
+            TotalStock = (int)reader.GetDecimal(reader.GetOrdinal("StockQuantity")),
+            Description = reader.GetNullableString("Description"),
+            Calories = reader.GetNullableInt("Calories"),
+            Fats = reader.GetNullableDecimal("Fat"),
+            Carbohydrates = reader.GetNullableDecimal("Carbohydrates"),
+            Proteins = reader.GetNullableDecimal("Protein"),
+            Salt = reader.GetNullableDecimal("Salt"),
+            CategoryId = reader.GetInt32(reader.GetOrdinal("CategoryId")),
+            CategoryName = reader.GetString(reader.GetOrdinal("CategoryName")),
+            ImagePath = ToWebImagePath(reader.GetNullableString("FirstPhotoPath")),
             AllergenIds = allergenIds
         };
     }
 
     /// <summary>
-    /// In baza de date caile sunt in formatul aplicatiei WPF ("/Images/pizza.png").
-    /// Site-ul le serveste din wwwroot/images, deci le transformam in "images/pizza.png".
+    /// In the database the paths have the format "/Images/pizza.png".
+    /// The site serves them from wwwroot/images, so they are turned into "images/pizza.png".
     /// </summary>
     private static string? ToWebImagePath(string? dbPath)
     {

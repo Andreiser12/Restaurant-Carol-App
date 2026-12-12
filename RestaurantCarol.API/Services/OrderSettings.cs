@@ -1,26 +1,26 @@
 namespace RestaurantCarol.API.Services;
 
 /// <summary>
-/// Regulile comerciale, citite din appsettings.json (sectiunea "Orders").
-/// Valorile implicite sunt aceleasi ca in App.config din aplicatia WPF.
+/// The business rules, read from appsettings.json (the "Orders" section).
+/// The default values match the original rules of the restaurant.
 /// </summary>
 public class OrderSettings
 {
     public const string SectionName = "Orders";
 
-    /// <summary>Procentul de discount (pentru client fidel sau comanda mare).</summary>
+    /// <summary>The discount percentage (for a loyal customer or a large order).</summary>
     public decimal DiscountPercent { get; set; } = 5;
 
-    /// <summary>De la ce valoare a mancarii se acorda discount.</summary>
+    /// <summary>The food value from which the discount is granted.</summary>
     public decimal LargeOrderThreshold { get; set; } = 200;
 
-    /// <summary>Client fidel = cel putin atatea comenzi LIVRATE in ultimele LoyalCustomerIntervalDays zile.</summary>
+    /// <summary>Loyal customer = at least this many DELIVERED orders in the last LoyalCustomerIntervalDays days.</summary>
     public int LoyalCustomerOrderCount { get; set; } = 3;
 
-    /// <summary>Intervalul, in zile, pentru regula de client fidel.</summary>
+    /// <summary>The interval, in days, for the loyal customer rule.</summary>
     public int LoyalCustomerIntervalDays { get; set; } = 30;
 
-    /// <summary>Peste aceasta suma (dupa discount) transportul este gratuit.</summary>
+    /// <summary>Above this amount (after the discount) delivery is free.</summary>
     public decimal FreeDeliveryThreshold { get; set; } = 100;
 
     public decimal DeliveryCost { get; set; } = 15;

@@ -1,10 +1,10 @@
 namespace RestaurantCarol.Shared.DTOs.Auth;
 
-/// <summary>Ce are nevoie pagina ca sa afiseze widget-ul CAPTCHA.</summary>
+/// <summary>What the page needs to show the CAPTCHA widget.</summary>
 public class CaptchaConfigDto
 {
     public bool Enabled { get; set; }
 
-    /// <summary>Cheia publica reCAPTCHA (nu e secreta: apare oricum in pagina).</summary>
+    /// <summary>The public reCAPTCHA key (not secret: it appears in the page anyway).</summary>
     public string SiteKey { get; set; } = string.Empty;
 }

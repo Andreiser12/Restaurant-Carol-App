@@ -4,55 +4,55 @@ using RestaurantCarol.Shared.Validation;
 namespace RestaurantCarol.Shared.DTOs.Menu;
 
 /// <summary>
-/// Datele pentru adaugarea / modificarea unui preparat.
-/// Aceleasi atribute de validare ruleaza in browser (EditForm) si pe server (ModelState).
+/// The data for adding / editing a dish.
+/// The same validation attributes run in the browser (EditForm) and on the server (ModelState).
 /// </summary>
 public class DishUpsertRequest
 {
-    [Required(ErrorMessage = "Denumirea este obligatorie.")]
-    [StringLength(200, ErrorMessage = "Denumirea poate avea maxim 200 de caractere.")]
-    [NoHtml(ErrorMessage = "Denumirea nu poate contine caracterele < sau >.")]
+    [Required(ErrorMessage = "The name is required.")]
+    [StringLength(200, ErrorMessage = "The name can have at most 200 characters.")]
+    [NoHtml(ErrorMessage = "The name cannot contain the characters < or >.")]
     public string Name { get; set; } = string.Empty;
 
-    [Range(0.01, 100000, ErrorMessage = "Pretul trebuie sa fie intre 0.01 si 100000 lei.")]
+    [Range(0.01, 100000, ErrorMessage = "The price must be between 0.01 and 100000 RON.")]
     public decimal Price { get; set; }
 
-    [Range(1, 100000, ErrorMessage = "Portia trebuie sa fie intre 1 si 100000 g/ml.")]
+    [Range(1, 100000, ErrorMessage = "The portion must be between 1 and 100000 g/ml.")]
     public int PortionSize { get; set; }
 
-    [Range(0, 10000000, ErrorMessage = "Stocul trebuie sa fie intre 0 si 10000000 g/ml.")]
+    [Range(0, 10000000, ErrorMessage = "The stock must be between 0 and 10000000 g/ml.")]
     public int TotalStock { get; set; }
 
-    [StringLength(2000, ErrorMessage = "Descrierea poate avea maxim 2000 de caractere.")]
-    [NoHtml(ErrorMessage = "Descrierea nu poate contine caracterele < sau >.")]
+    [StringLength(2000, ErrorMessage = "The description can have at most 2000 characters.")]
+    [NoHtml(ErrorMessage = "The description cannot contain the characters < or >.")]
     public string? Description { get; set; }
 
-    [Range(0, 100000, ErrorMessage = "Caloriile nu pot fi negative.")]
+    [Range(0, 100000, ErrorMessage = "Calories cannot be negative.")]
     public int? Calories { get; set; }
 
-    [Range(0, 999.99, ErrorMessage = "Valoarea trebuie sa fie intre 0 si 999.99.")]
+    [Range(0, 999.99, ErrorMessage = "The value must be between 0 and 999.99.")]
     public decimal? Fats { get; set; }
 
-    [Range(0, 999.99, ErrorMessage = "Valoarea trebuie sa fie intre 0 si 999.99.")]
+    [Range(0, 999.99, ErrorMessage = "The value must be between 0 and 999.99.")]
     public decimal? Carbohydrates { get; set; }
 
-    [Range(0, 999.99, ErrorMessage = "Valoarea trebuie sa fie intre 0 si 999.99.")]
+    [Range(0, 999.99, ErrorMessage = "The value must be between 0 and 999.99.")]
     public decimal? Proteins { get; set; }
 
-    [Range(0, 999.99, ErrorMessage = "Valoarea trebuie sa fie intre 0 si 999.99.")]
+    [Range(0, 999.99, ErrorMessage = "The value must be between 0 and 999.99.")]
     public decimal? Salt { get; set; }
 
-    [Range(1, int.MaxValue, ErrorMessage = "Alege o categorie.")]
+    [Range(1, int.MaxValue, ErrorMessage = "Choose a category.")]
     public int CategoryId { get; set; }
 
     /// <summary>
-    /// Numele unei imagini din folderul images (ex: "pizza.png"), al unei imagini incarcate
-    /// (ex: "upload-3f2a....png", intors de POST api/menu/dishes/image) sau null.
-    /// Expresia regulata accepta doar un nume simplu de fisier: fara "/" sau "..",
-    /// deci nu se poate indica un fisier din alt folder.
+    /// The name of an image from the images folder (e.g. "pizza.png"), of an uploaded image
+    /// (e.g. "upload-3f2a....png", returned by POST api/menu/dishes/image) or null.
+    /// The regular expression accepts only a simple file name: no "/" or "..",
+    /// so a file from another folder cannot be referenced.
     /// </summary>
     [RegularExpression(@"^[a-zA-Z0-9_\-]{1,100}\.(png|jpg|jpeg|webp)$",
-        ErrorMessage = "Imaginea trebuie sa fie un nume de fisier .png/.jpg/.jpeg/.webp.")]
+        ErrorMessage = "The image must be a .png/.jpg/.jpeg/.webp file name.")]
     public string? ImageFileName { get; set; }
 
     public List<int> AllergenIds { get; set; } = new();

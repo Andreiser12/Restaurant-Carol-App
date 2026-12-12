@@ -29,7 +29,7 @@ public class MenuController : ControllerBase
         _imageUploadService = imageUploadService;
     }
 
-    // ---------------------------------------------------------------- public (oricine, si oaspeti)
+    // ---------------------------------------------------------------- public (anyone, guests too)
 
     [HttpGet("categories")]
     public async Task<ActionResult<List<CategoryDto>>> GetCategories([FromQuery] SharedEnums.CategoryType? type = null)
@@ -72,7 +72,7 @@ public class MenuController : ControllerBase
     {
         var dish = await _menuRepository.GetDishByIdAsync(id);
         if (dish == null)
-            return NotFound(new { message = "Preparatul nu exista." });
+            return NotFound(new { message = "The dish does not exist." });
         return Ok(ToDto(dish));
     }
 
@@ -83,14 +83,14 @@ public class MenuController : ControllerBase
         return Ok(allergens.Select(DtoMapper.ToDto).ToList());
     }
 
-    // ---------------------------------------------------------------- administrare (bucatar, manager)
+    // ---------------------------------------------------------------- administration (chef, manager)
 
     [HttpPost("dishes")]
     [Authorize(Roles = Roles.Kitchen)]
     public async Task<ActionResult<DishDto>> AddDish([FromBody] DishUpsertRequest request)
     {
-        // [ApiController] verifica automat atributele de validare din DishUpsertRequest
-        // si raspunde cu 400 daca datele nu sunt valide, inainte sa se ajunga aici.
+        // [ApiController] automatically checks the validation attributes of DishUpsertRequest
+        // and answers 400 if the data is not valid, before reaching this point.
         var dish = WithImageUrl(await _dishService.AddAsync(request));
         return CreatedAtAction(nameof(GetDishById), new { id = dish.Id }, dish);
     }
@@ -119,10 +119,10 @@ public class MenuController : ControllerBase
     }
 
     /// <summary>
-    /// Incarcarea unei imagini pentru un preparat. Raspunsul contine numele fisierului salvat,
-    /// care se trimite apoi in campul ImageFileName la adaugarea / modificarea preparatului.
-    /// Limita de marime e verificata de doua ori: de server, inainte de citirea cererii
-    /// (RequestSizeLimit, cu putin spatiu pentru restul formularului), si exact, pe fisier, in ImageFileValidator.
+    /// Uploads an image for a dish. The response contains the name of the saved file,
+    /// which is then sent in the ImageFileName field when adding / editing the dish.
+    /// The size limit is checked twice: by the server, before reading the request
+    /// (RequestSizeLimit, with a little room for the rest of the form), and exactly, on the file, in ImageFileValidator.
     /// </summary>
     [HttpPost("dishes/image")]
     [Authorize(Roles = Roles.Kitchen)]
@@ -139,13 +139,13 @@ public class MenuController : ControllerBase
         });
     }
 
-    // ---------------------------------------------------------------- imagini
+    // ---------------------------------------------------------------- images
 
     private DishDto ToDto(Domain.Entities.Dish dish) => WithImageUrl(DtoMapper.ToDto(dish));
 
     /// <summary>
-    /// Imaginile incarcate sunt servite de API (alt server decat site-ul Blazor),
-    /// deci site-ul are nevoie de adresa lor completa, nu de una relativa.
+    /// Uploaded images are served by the API (a different server than the Blazor site),
+    /// so the site needs their full address, not a relative one.
     /// </summary>
     private DishDto WithImageUrl(DishDto dish)
     {

@@ -1,0 +1,8 @@
+@* A navigation link for the PageHeader bar. *@
+<MudButton Href="@Href" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icon">@ChildContent</MudButton>
+
+@code {
+    [Parameter, EditorRequired] public string Href { get; set; } = string.Empty;
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

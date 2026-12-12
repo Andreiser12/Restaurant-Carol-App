@@ -7,165 +7,144 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
-<PageTitle>Finalizare comanda - Restaurant Carol</PageTitle>
+<PageTitle>Checkout - Restaurant Carol</PageTitle>
 
-<div class="restaurant-background-page">
-    <PageHeader Title="Finalizare comanda" Subtitle="Verifica produsele si alege adresa de livrare">
-        <a href="orders">Comenzile mele</a>
-        <a href="addresses">Adresele mele</a>
-    </PageHeader>
+<PageHeader Title="Checkout" Subtitle="Check the items and choose the delivery address">
+    <NavLinkButton Href="orders" Icon="@Icons.Material.Filled.Receipt">My orders</NavLinkButton>
+    <NavLinkButton Href="addresses" Icon="@Icons.Material.Filled.Home">My addresses</NavLinkButton>
+</PageHeader>
 
-    <section class="carol-panel">
-        @if (infoMessage is not null)
+<PagePanel MaxWidth="MaxWidth.Medium">
+    @if (infoMessage is not null)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-4">@infoMessage</MudAlert>
+    }
+
+    @if (Cart.Items.Count == 0)
+    {
+        <MudStack Spacing="3" AlignItems="AlignItems.Start">
+            <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary">The cart is empty</MudText>
+            <MudText Class="carol-empty">Add dishes from the menu, then come back here.</MudText>
+            <MudButton Href="menu" Variant="Variant.Filled" Color="Color.Primary">Go to the menu</MudButton>
+        </MudStack>
+    }
+    else
+    {
+        <PanelToolbar Title="1. Your items" />
+        <MudTable T="CartItemDto" Items="Cart.Items" Dense="true" Hover="true" Elevation="0" Breakpoint="Breakpoint.Sm"
+                  aria-label="The items in the cart" Class="carol-table">
+            <HeaderContent>
+                <MudTh>Item</MudTh>
+                <MudTh Style="text-align: right">Price</MudTh>
+                <MudTh>Quantity</MudTh>
+                <MudTh Style="text-align: right">Subtotal</MudTh>
+                <MudTh></MudTh>
+            </HeaderContent>
+            <RowTemplate Context="item">
+                <MudTd DataLabel="Item">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudAvatar Size="Size.Medium">
+                            <MudImage Src="@(string.IsNullOrEmpty(item.ImagePath) ? "images/carol_logo.png" : item.ImagePath)" Alt="" />
+                        </MudAvatar>
+                        <MudText Typo="Typo.body2">@item.Name</MudText>
+                    </MudStack>
+                </MudTd>
+                <MudTd DataLabel="Price" Style="text-align: right">@item.Price.ToString("0.00") RON</MudTd>
+                <MudTd DataLabel="Quantity">
+                    <QuantityStepper Value="item.Quantity" Name="@item.Name"
+                                     ValueChanged="q => Cart.UpdateQuantity(item.DishId, q)" AllowZero="true" />
+                </MudTd>
+                <MudTd DataLabel="Subtotal" Style="text-align: right">@item.Subtotal.ToString("0.00") RON</MudTd>
+                <MudTd>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
+                               OnClick="() => Cart.RemoveFromCart(item.DishId)">Remove</MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+
+        <MudDivider Class="my-5" />
+        <PanelToolbar Title="2. Delivery address" />
+        @if (addresses is null)
         {
-            <div class="carol-alert-success wide" role="status">@infoMessage</div>
-        }
-
-        @if (Cart.Items.Count == 0)
-        {
-            <h2>Cosul este gol</h2>
-            <p class="carol-empty">Adauga preparate din meniu, apoi revino aici.</p>
-            <a class="btn-gold-action" href="menu">Mergi la meniu</a>
+            <LoadingText>Loading the addresses...</LoadingText>
         }
         else
         {
-            <h2>1. Produsele tale</h2>
-            <div class="table-wrap">
-                <table class="carol-table">
-                    <caption>Produsele din cos</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Produs</th>
-                            <th scope="col" class="num">Pret</th>
-                            <th scope="col">Cantitate</th>
-                            <th scope="col" class="num">Subtotal</th>
-                            <th scope="col"><span class="visually-hidden">Elimina</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var item in Cart.Items)
-                        {
-                            <tr @key="item.DishId">
-                                <td data-label="Produs">
-                                    <div class="cell-with-thumb">
-                                        <img src="@(string.IsNullOrEmpty(item.ImagePath) ? "images/carol_logo.png" : item.ImagePath)" alt="" class="thumb" />
-                                        <span>@item.Name</span>
-                                    </div>
-                                </td>
-                                <td data-label="Pret" class="num">@item.Price.ToString("0.00") lei</td>
-                                <td data-label="Cantitate">
-                                    <div class="qty-stepper">
-                                        <button type="button" class="btn-table" aria-label="Scade cantitatea pentru @item.Name"
-                                                @onclick="() => Cart.UpdateQuantity(item.DishId, item.Quantity - 1)">−</button>
-                                        <span aria-live="polite">@item.Quantity</span>
-                                        <button type="button" class="btn-table" aria-label="Creste cantitatea pentru @item.Name"
-                                                disabled="@(item.Quantity >= CartService.MaxQuantityPerDish)"
-                                                @onclick="() => Cart.UpdateQuantity(item.DishId, item.Quantity + 1)">+</button>
-                                    </div>
-                                </td>
-                                <td data-label="Subtotal" class="num">@item.Subtotal.ToString("0.00") lei</td>
-                                <td class="actions">
-                                    <button type="button" class="btn-table btn-table-danger" @onclick="() => Cart.RemoveFromCart(item.DishId)">Elimina</button>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-
-            <h2>2. Adresa de livrare</h2>
-            @if (addresses is null)
+            @if (addresses.Count > 0)
             {
-                <p class="carol-empty">Se incarca adresele...</p>
+                <MudSelect T="int" @bind-Value="selectedAddressId" Label="Deliver to" Variant="Variant.Outlined" Class="mb-3">
+                    @foreach (var address in addresses)
+                    {
+                        <MudSelectItem T="int" Value="address.Id">@address.Text@(address.IsDefault ? " (default)" : "")</MudSelectItem>
+                    }
+                </MudSelect>
             }
             else
             {
-                @if (addresses.Count > 0)
-                {
-                    <div class="carol-form-group wide">
-                        <label class="carol-form-label" for="address">Livreaza la</label>
-                        <select id="address" class="carol-input" @bind="selectedAddressId">
-                            @foreach (var address in addresses)
-                            {
-                                <option value="@address.Id">@address.Text@(address.IsDefault ? " (implicita)" : "")</option>
-                            }
-                        </select>
-                    </div>
-                }
-                else
-                {
-                    <p>Nu ai nicio adresa salvata. Adauga una ca sa poti comanda.</p>
-                }
-
-                <EditForm Model="newAddress" OnValidSubmit="AddAddressAsync" class="inline-form">
-                    <DataAnnotationsValidator />
-                    <div class="carol-form-group wide">
-                        <label class="carol-form-label" for="new-address">Adresa noua</label>
-                        <InputTextLive id="new-address" class="carol-input" @bind-Value="newAddress.Text" placeholder="Strada, numar, bloc, apartament, oras" />
-                        <ValidationMessage For="() => newAddress.Text" />
-                    </div>
-                    <button type="submit" class="btn-table" disabled="@isAddingAddress">Salveaza adresa</button>
-                </EditForm>
+                <MudText Class="mb-3">You have no saved address. Add one so you can order.</MudText>
             }
 
-            <h2>3. Sumar</h2>
-            @if (quote is not null)
-            {
-                <table class="carol-table summary-table">
-                    <caption>Costurile calculate de restaurant</caption>
-                    <tbody>
-                        <tr><th scope="row">Mancare</th><td class="num">@quote.FoodCost.ToString("0.00") lei</td></tr>
-                        @if (quote.Discount > 0)
-                        {
-                            <tr><th scope="row">Reducere <small>(@quote.DiscountReason)</small></th><td class="num">− @quote.Discount.ToString("0.00") lei</td></tr>
-                        }
-                        <tr><th scope="row">Transport</th><td class="num">@(quote.DeliveryCost == 0 ? "gratuit" : quote.DeliveryCost.ToString("0.00") + " lei")</td></tr>
-                        <tr class="total-row"><th scope="row">Total de plata</th><td class="num">@quote.Total.ToString("0.00") lei</td></tr>
-                        <tr><th scope="row">Puncte de fidelitate castigate</th><td class="num">@quote.PointsToEarn</td></tr>
-                    </tbody>
-                </table>
-                <p class="carol-hint">Preturile sunt cele din meniul curent.</p>
-            }
-            else if (quoteError is null)
-            {
-                <p class="carol-empty">Se calculeaza totalul...</p>
-            }
-
-            <h2>4. Metoda de plata</h2>
-            <fieldset class="payment-options">
-                <legend class="visually-hidden">Alege metoda de plata</legend>
-                <label class="carol-check">
-                    <input type="radio" name="payment" checked="@(!payOnline)" @onchange="() => payOnline = false" />
-                    Numerar la livrare
-                </label>
-                <label class="carol-check">
-                    <input type="radio" name="payment" checked="@payOnline" @onchange="() => payOnline = true" />
-                    Card online (Stripe)
-                </label>
-            </fieldset>
-            @if (payOnline)
-            {
-                <p class="carol-hint">
-                    Vei fi trimis pe pagina securizata Stripe. Site-ul este in modul de test: plateste cu cardul
-                    <strong>4242 4242 4242 4242</strong>, orice data viitoare si orice CVC.
-                </p>
-            }
-
-            @if (quoteError is not null)
-            {
-                <div class="carol-alert-danger wide" role="alert">@quoteError</div>
-            }
-            @if (errorMessage is not null)
-            {
-                <div class="carol-alert-danger wide" role="alert">@errorMessage</div>
-            }
-
-            <button type="button" class="btn-carol-gold" disabled="@(!CanPlaceOrder)" @onclick="PlaceOrderAsync">
-                @ButtonText
-            </button>
+            <EditForm Model="newAddress" OnValidSubmit="AddAddressAsync">
+                <DataAnnotationsValidator />
+                <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="2">
+                    <MudTextField @bind-Value="newAddress.Text" For="() => newAddress.Text" Label="New address" Immediate="true"
+                                  Placeholder="Street, number, building, apartment, city" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Color="Color.Primary"
+                               Disabled="isAddingAddress" Class="mt-2 carol-nowrap">Save the address</MudButton>
+                </MudStack>
+            </EditForm>
         }
-    </section>
-</div>
+
+        <MudDivider Class="my-5" />
+        <PanelToolbar Title="3. Summary" />
+        @if (quote is not null)
+        {
+            <MudStack Spacing="0" aria-label="The costs calculated by the restaurant">
+                <ProfileRow Label="Food">@quote.FoodCost.ToString("0.00") RON</ProfileRow>
+                @if (quote.Discount > 0)
+                {
+                    <ProfileRow Label="@($"Discount ({quote.DiscountReason})")">− @quote.Discount.ToString("0.00") RON</ProfileRow>
+                }
+                <ProfileRow Label="Delivery">@(quote.DeliveryCost == 0 ? "free" : quote.DeliveryCost.ToString("0.00") + " RON")</ProfileRow>
+                <ProfileRow Label="Total to pay">
+                    <MudText Typo="Typo.h6" Color="Color.Primary">@quote.Total.ToString("0.00") RON</MudText>
+                </ProfileRow>
+                <ProfileRow Label="Loyalty points earned">@quote.PointsToEarn</ProfileRow>
+            </MudStack>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">The prices are the ones from the current menu.</MudText>
+        }
+        else if (quoteError is null)
+        {
+            <LoadingText>Calculating the total...</LoadingText>
+        }
+
+        <MudDivider Class="my-5" />
+        <PanelToolbar Title="4. Payment method" />
+        <MudRadioGroup T="bool" @bind-Value="payOnline" aria-label="Choose the payment method">
+            <MudRadio T="bool" Value="false" Color="Color.Primary">Cash on delivery</MudRadio>
+            <MudRadio T="bool" Value="true" Color="Color.Primary">Card online (Stripe)</MudRadio>
+        </MudRadioGroup>
+        @if (payOnline)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">
+                You will be sent to the secure Stripe page. The site is in test mode: pay with the card
+                4242 4242 4242 4242, any future date and any CVC.
+            </MudAlert>
+        }
+
+        @if (quoteError is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-4">@quoteError</MudAlert>
+        }
+        @if (errorMessage is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-4">@errorMessage</MudAlert>
+        }
+
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true" Class="mt-6"
+                   Disabled="@(!CanPlaceOrder)" OnClick="PlaceOrderAsync">@ButtonText</MudButton>
+    }
+</PagePanel>
 
 @code {
     private List<AddressDto>? addresses;
@@ -180,21 +159,21 @@
     private bool payOnline;
     private string? infoMessage;
 
-    /// <summary>"canceled" cand clientul se intoarce de pe pagina Stripe fara sa plateasca.</summary>
+    /// <summary>"canceled" when the customer comes back from the Stripe page without paying.</summary>
     [SupplyParameterFromQuery(Name = "payment")]
     public string? PaymentStatus { get; set; }
 
-    /// <summary>Cosul e pastrat in browser cat timp clientul e pe pagina Stripe (pagina se reincarca la intoarcere).</summary>
+    /// <summary>The cart is kept in the browser while the customer is on the Stripe page (the page reloads on return).</summary>
     public const string PendingCartKey = "carol-pending-cart";
 
     private string ButtonText =>
-        isPlacing ? (payOnline ? "Se deschide pagina de plata..." : "Se trimite comanda...")
-        : (payOnline ? "Plateste cu cardul" : "Plaseaza comanda")
-          + (quote is null ? "" : $" • {quote.Total:0.00} lei");
+        isPlacing ? (payOnline ? "Opening the payment page..." : "Sending the order...")
+        : (payOnline ? "Pay by card" : "Place the order")
+            + (quote is null ? "" : $" • {quote.Total:0.00} RON");
 
-    // Fiecare modificare a cosului cere un total nou. Daca utilizatorul apasa "+" de 3 ori repede,
-    // raspunsurile pot sosi in alta ordine decat cererile. Numaram cererile si pastram doar
-    // raspunsul ultimei cereri trimise, ca sa nu afisam un total vechi.
+    // Every cart change asks for a new total. If the user presses "+" 3 times quickly,
+    // the answers can arrive in a different order than the requests. We count the requests and keep only
+    // the answer to the last request sent, so we never show an old total.
     private int quoteVersion;
 
     private bool CanPlaceOrder =>
@@ -205,7 +184,7 @@
         if (PaymentStatus == "canceled")
         {
             await RestorePendingCartAsync();
-            infoMessage = "Plata a fost anulata. Cosul tau a ramas neschimbat.";
+            infoMessage = "The payment was cancelled. Your cart was left unchanged.";
         }
 
         Cart.OnChange += OnCartChanged;
@@ -239,7 +218,7 @@
             .ToList();
         var result = await OrderClient.GetQuoteAsync(items);
 
-        if (version != quoteVersion) return; // a sosit intre timp o cerere mai noua
+        if (version != quoteVersion) return; // a newer request arrived in the meantime
 
         quote = result.Success ? result.Data : null;
         quoteError = result.Success ? null : result.Error;
@@ -247,7 +226,7 @@
 
     private void OnCartChanged()
     {
-        // evenimentul vine din CartService; InvokeAsync il muta pe firul de randare al componentei
+        // the event comes from CartService; InvokeAsync moves it onto the component's render thread
         _ = InvokeAsync(async () =>
         {
             StateHasChanged();
@@ -275,7 +254,7 @@
 
     private async Task PlaceOrderAsync()
     {
-        if (!CanPlaceOrder) return;   // protectie si la dublu-click: butonul e dezactivat cat timp isPlacing = true
+        if (!CanPlaceOrder) return;   // double-click protection too: the button is disabled while isPlacing = true
 
         isPlacing = true;
         errorMessage = null;
@@ -314,7 +293,7 @@
             return;
         }
 
-        // Plecarea pe Stripe reincarca aplicatia, deci cosul din memorie s-ar pierde.
+        // Leaving for Stripe reloads the application, so the in-memory cart would be lost.
         await JS.InvokeVoidAsync("sessionStorage.setItem", PendingCartKey,
             System.Text.Json.JsonSerializer.Serialize(Cart.Items));
         Navigation.NavigateTo(result.Data.Url, forceLoad: true);
@@ -333,7 +312,7 @@
         }
         catch (System.Text.Json.JsonException)
         {
-            // continut vechi sau modificat manual: il ignoram
+            // old or manually modified content: we ignore it
         }
     }
 

@@ -1,17 +1,17 @@
 namespace RestaurantCarol.API.Services;
 
 /// <summary>
-/// Numerele erorilor din SQL Server pe care le tratam.
-/// Cele de la 51000 in sus sunt aruncate de procedurile noastre (THROW 51000, ...).
+/// The SQL Server error numbers that are handled.
+/// Those from 51000 up are thrown by our procedures (THROW 51000, ...).
 /// </summary>
 public static class SqlErrorCodes
 {
-    // Erori standard SQL Server
-    public const int ForeignKeyViolation = 547;     // valoare care nu exista in tabela referita
+    // Standard SQL Server errors
+    public const int ForeignKeyViolation = 547;     // a value that does not exist in the referenced table
     public const int UniqueIndexViolation = 2601;
     public const int UniqueConstraintViolation = 2627;
 
-    // Erori proprii (vezi Database/03_ProceduriStocate.sql)
+    // Custom errors (see Database/03_StoredProcedures.sql)
     public const int InsufficientStock = 51000;
     public const int EmptyOrder = 51001;
     public const int AddressNotOwned = 51003;

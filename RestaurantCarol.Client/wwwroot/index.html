@@ -1,40 +1,39 @@
 <!DOCTYPE html>
-<html lang="ro">
+<html lang="en">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Restaurant Carol - Bucatarie europeana si livrare la domiciliu</title>
-    <!-- base href este "/" local; la publicarea pe GitHub Pages, workflow-ul il schimba in "/Restaurant-Carol-App/" -->
+    <title>Restaurant Carol - European Cuisine and Home Delivery</title>
+    <!-- base href is "/" locally; when publishing to GitHub Pages, the workflow changes it to "/Restaurant-Carol-App/" -->
     <base href="/" />
 
-    <!-- Protectie XSS: browserul ruleaza doar scripturi din fisierele site-ului (nu inline, nu de pe alte domenii).
-         'wasm-unsafe-eval' este necesar pentru Blazor WebAssembly; Google reCAPTCHA si API-ul local sunt permise.
-         Cand site-ul e servit de RestaurantCarol.Web, aceeasi politica vine si ca antet HTTP. -->
+    <!-- XSS protection: the browser runs only scripts from the site's files (not inline, not from other domains).
+         'wasm-unsafe-eval' is required by Blazor WebAssembly; Google reCAPTCHA and the local API are allowed.
+         When the site is served by RestaurantCarol.Web, the same policy also comes as an HTTP header. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://localhost:7243 http://localhost:5248; connect-src 'self' https://localhost:7243 http://localhost:5248; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; font-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
 
     <!-- SEO -->
-    <meta name="description" content="Restaurant Carol: meniu de bucatarie europeana si romaneasca - pizza, paste, ciorbe, preparate la gratar si deserturi. Comanda online cu livrare la domiciliu si plata cu cardul." />
-    <meta name="keywords" content="restaurant, Carol, meniu, livrare mancare, comanda online, pizza, paste, ciorba, desert" />
+    <meta name="description" content="Restaurant Carol: a menu of European and Romanian cuisine - pizza, pasta, soups, grilled dishes and desserts. Order online with home delivery and card payment." />
+    <meta name="keywords" content="restaurant, Carol, menu, food delivery, online order, pizza, pasta, soup, dessert" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="Restaurant Carol" />
     <meta name="theme-color" content="#373334" />
     <link rel="canonical" href="https://andreiser12.github.io/Restaurant-Carol-App/" />
 
-    <!-- Previzualizarea linkului pe retelele sociale (Open Graph) -->
+    <!-- Link preview on social networks (Open Graph) -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Restaurant Carol" />
-    <meta property="og:title" content="Restaurant Carol - Bucatarie europeana" />
-    <meta property="og:description" content="Meniu de bucatarie europeana si romaneasca, comanda online cu livrare la domiciliu." />
+    <meta property="og:title" content="Restaurant Carol - European Cuisine" />
+    <meta property="og:description" content="A menu of European and Romanian cuisine, online ordering with home delivery." />
     <meta property="og:image" content="https://andreiser12.github.io/Restaurant-Carol-App/images/carol_logo.png" />
     <meta property="og:url" content="https://andreiser12.github.io/Restaurant-Carol-App/" />
-    <meta property="og:locale" content="ro_RO" />
+    <meta property="og:locale" content="en_US" />
 
-    <link rel="stylesheet" href="css/bootstrap/bootstrap.min.css" />
-    <link rel="stylesheet" href="css/app.css?v=3.4" />
+    <link rel="stylesheet" href="_content/MudBlazor/MudBlazor.min.css" />
+    <link rel="stylesheet" href="css/app.css?v=4.0" />
     <link rel="icon" type="image/png" href="favicon.png" />
     <link rel="apple-touch-icon" href="icon-192.png" />
-    <link href="RestaurantCarol.Client.styles.css?v=3.2" rel="stylesheet" />
 </head>
 
 <body>
@@ -42,19 +41,20 @@
         <div style="min-height: 100vh; background-color: #2b2728; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #D2AF6D;">
             <img src="images/carol_logo.png" alt="Logo Restaurant Carol" style="width: 100px; height: 100px; margin-bottom: 20px;" />
             <h1 style="font-size: 1.6rem; font-weight: 400;">Restaurant Carol</h1>
-            <p>Se incarca meniul...</p>
+            <p>Loading the menu...</p>
         </div>
     </div>
 
     <div id="blazor-error-ui">
         An unhandled error has occurred.
-        <a href="" class="reload" role="button">Reincarca pagina</a>
-        <a class="dismiss" role="button" aria-label="Inchide mesajul">🗙</a>
+        <a href="" class="reload" role="button">Reload the page</a>
+        <a class="dismiss" role="button" aria-label="Close the message">🗙</a>
     </div>
 
     <script src="js/auth-storage.js"></script>
     <script src="js/recaptcha.js"></script>
     <script src="_framework/blazor.webassembly.js"></script>
+    <script src="_content/MudBlazor/MudBlazor.min.js"></script>
 </body>
 
 </html>

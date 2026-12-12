@@ -4,42 +4,43 @@
 @inject CartService Cart
 @inject IJSRuntime JS
 
-<PageTitle>Plata confirmata - Restaurant Carol</PageTitle>
+<PageTitle>Payment confirmed - Restaurant Carol</PageTitle>
 
-<div class="restaurant-background-page">
-    <PageHeader Title="Plata online" Subtitle="Confirmarea comenzii">
-        <a href="orders">Comenzile mele</a>
-    </PageHeader>
+<PageHeader Title="Online payment" Subtitle="Order confirmation">
+    <NavLinkButton Href="orders" Icon="@Icons.Material.Filled.Receipt">My orders</NavLinkButton>
+</PageHeader>
 
-    <section class="carol-panel">
-        @if (order is not null)
-        {
-            <h2>Multumim! Plata a fost primita.</h2>
-            <p>
-                Comanda <strong>@order.Code</strong> a fost inregistrata si a fost platita online
-                (<strong>@order.Total.ToString("0.00") lei</strong>).
-            </p>
+<PagePanel MaxWidth="MaxWidth.Medium">
+    @if (order is not null)
+    {
+        <MudStack Spacing="3">
+            <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary">Thank you! The payment was received.</MudText>
+            <MudText>
+                Order @order.Code was registered and was paid online (@order.Total.ToString("0.00") RON).
+            </MudText>
             @if (order.EstimatedDelivery is not null)
             {
-                <p>Livrare estimata: <strong>@order.EstimatedDelivery.Value.ToString("HH:mm")</strong>.</p>
+                <MudText>Estimated delivery: @order.EstimatedDelivery.Value.ToString("HH:mm").</MudText>
             }
-            <a class="btn-gold-action" href="orders?placed=@Uri.EscapeDataString(order.Code)">Vezi comenzile mele</a>
-        }
-        else if (error is not null)
-        {
-            <h2>Comanda nu a putut fi confirmata</h2>
-            <div class="carol-alert-danger wide" role="alert">@error</div>
-            <a class="btn-gold-action" href="checkout">Inapoi la cos</a>
-        }
-        else
-        {
-            <p class="carol-empty" role="status">Se verifica plata...</p>
-        }
-    </section>
-</div>
+            <MudButton Href="@($"orders?placed={Uri.EscapeDataString(order.Code)}")" Variant="Variant.Filled" Color="Color.Primary">See my orders</MudButton>
+        </MudStack>
+    }
+    else if (error is not null)
+    {
+        <MudStack Spacing="3">
+            <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary">The order could not be confirmed</MudText>
+            <MudAlert Severity="Severity.Error">@error</MudAlert>
+            <MudButton Href="checkout" Variant="Variant.Filled" Color="Color.Primary">Back to the cart</MudButton>
+        </MudStack>
+    }
+    else
+    {
+        <LoadingText>Checking the payment...</LoadingText>
+    }
+</PagePanel>
 
 @code {
-    /// <summary>Id-ul sesiunii Stripe, pus de Stripe in adresa paginii.</summary>
+    /// <summary>The Stripe session id, put by Stripe in the page address.</summary>
     [SupplyParameterFromQuery(Name = "session_id")]
     public string? SessionId { get; set; }
 
@@ -50,11 +51,11 @@
     {
         if (string.IsNullOrWhiteSpace(SessionId))
         {
-            error = "Lipseste identificatorul platii.";
+            error = "The payment identifier is missing.";
             return;
         }
 
-        // Serverul verifica plata direct la Stripe si abia apoi creeaza comanda.
+        // The server checks the payment directly with Stripe and only then creates the order.
         var result = await OrderClient.ConfirmOnlinePaymentAsync(SessionId);
         if (!result.Success || result.Data is null)
         {

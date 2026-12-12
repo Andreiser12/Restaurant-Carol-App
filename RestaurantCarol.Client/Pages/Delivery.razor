@@ -2,41 +2,32 @@
 @attribute [Authorize(Roles = "DeliveryDriver,Manager")]
 @implements IDisposable
 @inject IOrderHttpClient OrderClient
-@inject IJSRuntime JS
+@inject IDialogService Dialogs
 
-<PageTitle>Livrari - Restaurant Carol</PageTitle>
+<PageTitle>Deliveries - Restaurant Carol</PageTitle>
 
-<div class="restaurant-background-page">
-    <PageHeader Title="Livrari" Subtitle="Comenzile plecate catre clienti" />
+<PageHeader Title="Deliveries" Subtitle="The orders on their way to customers" />
 
-    <section class="carol-panel">
-        @if (message is not null)
-        {
-            <div class="@(messageIsError ? "carol-alert-danger" : "carol-alert-success") wide" role="alert">@message</div>
-        }
+<PagePanel>
+    <StatusMessage @bind-Text="message" IsError="messageIsError" />
 
-        <div class="carol-toolbar">
-            <h2>De livrat</h2>
-            <span class="carol-hint">Se actualizeaza automat la 30 de secunde</span>
-            <button type="button" class="btn-table" @onclick="LoadAsync" disabled="@isLoading">Reimprospateaza</button>
-        </div>
+    <PanelToolbar Title="To deliver" Hint="Updates automatically every 30 seconds" Busy="isLoading" OnRefresh="LoadAsync" />
 
-        @if (orders is null)
-        {
-            <p class="carol-empty">Se incarca livrarile...</p>
-        }
-        else
-        {
-            <OrdersTable Orders="orders" ShowCustomer="true" Caption="Comenzi cu starea „A plecat la client”"
-                         EmptyText="Nu ai nicio comanda de livrat in acest moment.">
-                <Actions Context="order">
-                    <button type="button" class="btn-table btn-table-gold" disabled="@(busyOrderId == order.Id)"
-                            @onclick="() => ConfirmAsync(order)">Confirma livrarea</button>
-                </Actions>
-            </OrdersTable>
-        }
-    </section>
-</div>
+    @if (orders is null)
+    {
+        <LoadingText>Loading the deliveries...</LoadingText>
+    }
+    else
+    {
+        <OrdersTable Orders="orders" ShowCustomer="true" Caption="Orders with the status “Out for delivery”"
+                     EmptyText="You have no order to deliver at the moment.">
+            <Actions Context="order">
+                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(busyOrderId == order.Id)"
+                           OnClick="() => ConfirmAsync(order)">Confirm the delivery</MudButton>
+            </Actions>
+        </OrdersTable>
+    }
+</PagePanel>
 
 @code {
     private List<OrderDto>? orders;
@@ -74,7 +65,7 @@
 
     private async Task ConfirmAsync(OrderDto order)
     {
-        if (!await JS.InvokeAsync<bool>("confirm", $"Confirmi ca ai predat comanda {order.Code} clientului {order.CustomerName}?")) return;
+        if (!await Dialogs.ConfirmAsync("Confirm the delivery", $"Confirm that you handed order {order.Code} to the customer {order.CustomerName}?", "Confirm")) return;
 
         busyOrderId = order.Id;
         var result = await OrderClient.ConfirmDeliveryAsync(order.Id);
@@ -85,7 +76,7 @@
             ShowMessage(result.Error, true);
             return;
         }
-        ShowMessage($"Comanda {order.Code} a fost livrata.", false);
+        ShowMessage($"Order {order.Code} was delivered.", false);
         await LoadAsync();
     }
 

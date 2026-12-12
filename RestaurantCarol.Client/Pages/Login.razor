@@ -4,66 +4,36 @@
 
 <PageTitle>Sign In - Restaurant Carol</PageTitle>
 
-<div class="restaurant-background-page">
-    <!-- Header -->
-    <header class="restaurant-header">
-        <img src="images/carol_logo.png" alt="Carol Logo Left" class="restaurant-logo" />
+<MudContainer MaxWidth="MaxWidth.Medium" Class="carol-background-page">
+    <BrandHeader />
 
-        <div class="restaurant-header-text">
-            <h1>Restaurant Carol</h1>
-            <p>European Cuisine Restaurant</p>
-        </div>
-
-        <img src="images/carol_logo.png" alt="Carol Logo Right" class="restaurant-logo" />
-    </header>
-
-    <!-- Sign In Card (exact clone of LoginView.xaml) -->
-    <div class="carol-card">
-        <h2>Sign In</h2>
+    <MudPaper Elevation="8" Class="carol-card pa-6 mx-auto">
+        <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary" Align="Align.Center" GutterBottom="true">Sign In</MudText>
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
-            <div class="carol-alert-danger">
-                @errorMessage
-            </div>
+            <MudAlert Severity="Severity.Error" Class="mb-3">@errorMessage</MudAlert>
         }
 
         <EditForm Model="@loginModel" OnValidSubmit="HandleLogin">
             <DataAnnotationsValidator />
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="loginModel.Email" For="@(() => loginModel.Email)" Label="Email"
+                              InputType="InputType.Email" Variant="Variant.Outlined" Immediate="true" />
+                <MudTextField @bind-Value="loginModel.Password" For="@(() => loginModel.Password)" Label="Password"
+                              InputType="InputType.Password" Variant="Variant.Outlined" Immediate="true" />
 
-            <div class="carol-form-group">
-                <label class="carol-form-label">Email:</label>
-                <InputText class="carol-input" @bind-Value="loginModel.Email" placeholder="Enter your email" />
-                <ValidationMessage For="@(() => loginModel.Email)" class="text-danger small mt-1" />
-            </div>
+                <Captcha @ref="captcha" OnTokenChanged="token => loginModel.CaptchaToken = token" />
 
-            <div class="carol-form-group">
-                <label class="carol-form-label">Password:</label>
-                <InputText type="password" class="carol-input" @bind-Value="loginModel.Password" placeholder="Enter your password" />
-                <ValidationMessage For="@(() => loginModel.Password)" class="text-danger small mt-1" />
-            </div>
-
-            <Captcha @ref="captcha" OnTokenChanged="token => loginModel.CaptchaToken = token" />
-
-            <div class="d-flex flex-column align-items-center mt-3">
-                <button type="submit" class="btn-carol-gold" disabled="@(isLoading || string.IsNullOrEmpty(loginModel.CaptchaToken))">
-                    @if (isLoading)
-                    {
-                        <span>Signing in...</span>
-                    }
-                    else
-                    {
-                        <span>Sign In</span>
-                    }
-                </button>
-
-                <button type="button" class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("./")'>
-                    Back
-                </button>
-            </div>
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                           Disabled="@(isLoading || string.IsNullOrEmpty(loginModel.CaptchaToken))">
+                    @(isLoading ? "Signing in..." : "Sign In")
+                </MudButton>
+                <MudButton Href="./" Variant="Variant.Outlined" Color="Color.Primary">Back</MudButton>
+            </MudStack>
         </EditForm>
-    </div>
-</div>
+    </MudPaper>
+</MudContainer>
 
 @code {
     private LoginRequest loginModel = new();
@@ -82,28 +52,19 @@
 
             if (response.Success && response.User != null)
             {
-                // Route automatically based on user role (just like the WPF application!)
-                switch (response.User.Role)
+                // Route automatically based on the user role
+                Navigation.NavigateTo(response.User.Role switch
                 {
-                    case UserRole.Chef:
-                        Navigation.NavigateTo("chef");
-                        break;
-                    case UserRole.DeliveryDriver:
-                        Navigation.NavigateTo("delivery");
-                        break;
-                    case UserRole.Manager:
-                        Navigation.NavigateTo("manager");
-                        break;
-                    case UserRole.Customer:
-                    default:
-                        Navigation.NavigateTo("menu");
-                        break;
-                }
+                    UserRole.Chef => "chef",
+                    UserRole.DeliveryDriver => "delivery",
+                    UserRole.Manager => "manager",
+                    _ => "menu"
+                });
             }
             else
             {
                 errorMessage = response.Message ?? "Invalid email or password.";
-                // tokenul reCAPTCHA a fost deja folosit: casuta trebuie bifata din nou
+                // the reCAPTCHA token was already used: the box must be ticked again
                 if (captcha is not null) await captcha.ResetAsync();
             }
         }

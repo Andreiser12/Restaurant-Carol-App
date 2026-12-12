@@ -8,7 +8,7 @@ using RestaurantCarol.Shared.Validation;
 
 namespace RestaurantCarol.Tests;
 
-/// <summary>Validarea fisierelor incarcate: 12 MB, extensii permise, continut real.</summary>
+/// <summary>Validation of uploaded files: 12 MB, allowed extensions, real content.</summary>
 public class ImageFileValidatorTests
 {
     private static readonly byte[] Png = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0 };
@@ -53,16 +53,16 @@ public class ImageFileValidatorTests
 
     [Theory]
     [InlineData("virus.exe")]
-    [InlineData("pagina.html")]
+    [InlineData("page.html")]
     [InlineData("script.svg")]
-    [InlineData("arhiva.zip")]
+    [InlineData("archive.zip")]
     [InlineData("fara_extensie")]
     [InlineData("poza.png.exe")]
     public void ForbiddenExtension_IsRejected(string fileName)
     {
         var ex = Assert.Throws<ValidationBadRequestException>(() => ImageFileValidator.Validate(fileName, 1000, Png));
 
-        Assert.Contains("nu este permis", ex.Message);
+        Assert.Contains("is not allowed", ex.Message);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public class ImageFileValidatorTests
         var ex = Assert.Throws<ValidationBadRequestException>(
             () => ImageFileValidator.Validate("poza.png", 1000, windowsExecutable));
 
-        Assert.Contains("nu este o imagine", ex.Message);
+        Assert.Contains("is not a valid", ex.Message);
     }
 
     [Fact]
@@ -83,13 +83,13 @@ public class ImageFileValidatorTests
     }
 }
 
-/// <summary>Protectia XSS la intrare: textele cu etichete HTML sunt respinse.</summary>
+/// <summary>Input XSS protection: texts with HTML tags are rejected.</summary>
 public class NoHtmlAttributeTests
 {
     private readonly NoHtmlAttribute _attribute = new();
 
     [Theory]
-    [InlineData("Str. Lalelelor 5, Bucuresti")]
+    [InlineData("5 Tulip Street, Bucharest")]
     [InlineData("Pizza \"Carol\" & paste")]
     [InlineData("")]
     [InlineData(null)]
@@ -101,7 +101,7 @@ public class NoHtmlAttributeTests
     [Theory]
     [InlineData("<script>alert('xss')</script>")]
     [InlineData("<img src=x onerror=alert(1)>")]
-    [InlineData("Strada 1 <b>")]
+    [InlineData("Street 1 <b>")]
     public void TextWithHtml_IsInvalid(string text)
     {
         Assert.False(_attribute.IsValid(text));
@@ -120,7 +120,7 @@ public class NoHtmlAttributeTests
     }
 }
 
-/// <summary>Protectia CSRF: cererile de modificare venite de pe alte site-uri sunt blocate.</summary>
+/// <summary>CSRF protection: modifying requests coming from other sites are blocked.</summary>
 public class CsrfProtectionMiddlewareTests
 {
     private const string OurSite = "https://localhost:7284";
@@ -168,7 +168,7 @@ public class CsrfProtectionMiddlewareTests
     [Fact]
     public async Task ForeignReferer_WithoutOrigin_IsBlocked()
     {
-        var (status, reached) = await SendAsync("POST", referer: "https://site-atacator.ro/pagina-capcana");
+        var (status, reached) = await SendAsync("POST", referer: "https://attacker-site.com/trap-page");
 
         Assert.False(reached);
         Assert.Equal(StatusCodes.Status403Forbidden, status);

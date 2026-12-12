@@ -10,9 +10,9 @@ using RestaurantCarol.Shared.DTOs.Orders;
 namespace RestaurantCarol.API.Controllers;
 
 /// <summary>
-/// Plata online cu cardul (Stripe Checkout), in doi pasi:
-///   1. POST checkout-session -> adresa paginii de plata Stripe, unde site-ul trimite clientul
-///   2. POST confirm          -> dupa intoarcerea de la Stripe: verifica plata si creeaza comanda
+/// Online card payment (Stripe Checkout), in two steps:
+///   1. POST checkout-session -> the address of the Stripe payment page, where the site sends the customer
+///   2. POST confirm          -> after returning from Stripe: checks the payment and creates the order
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
@@ -41,8 +41,8 @@ public class PaymentsController : ControllerBase
         Ok(await _orderService.ConfirmOnlinePaymentAsync(User.GetUserId(), request.SessionId));
 
     /// <summary>
-    /// Adresa site-ului Blazor, unde Stripe trimite clientul dupa plata.
-    /// Se ia din antetul Origin al cererii (site-ul care a facut-o) sau, in lipsa lui, din configurare.
+    /// The address of the Blazor site, where Stripe sends the customer after paying.
+    /// It is taken from the request's Origin header (the site that made it) or, if missing, from the configuration.
     /// </summary>
     private string GetClientBaseUrl()
     {
@@ -51,6 +51,6 @@ public class PaymentsController : ControllerBase
             return uri.GetLeftPart(UriPartial.Authority);
 
         return _configuration["ClientBaseUrl"]
-            ?? throw new ValidationBadRequestException("Nu se poate determina adresa site-ului pentru intoarcerea de la plata.");
+            ?? throw new ValidationBadRequestException("The site address for returning from the payment cannot be determined.");
     }
 }

@@ -1,8 +1,10 @@
 # Restaurant Carol App
 
-![App Demo](RestaurantCarol.WPF/Images/clientVideo.mp4)
+![App Demo](RestaurantCarol.Client/wwwroot/images/clientVideo.mp4)
 
-A restaurant ordering and management app built with **.NET 8**: an **ASP.NET Core REST API**, a **Blazor WebAssembly** client and the original **WPF** desktop application. All three use the same SQL Server database.
+A restaurant ordering and management web app built with **.NET 8**: an **ASP.NET Core REST API**, a **Blazor WebAssembly** client and a small **ASP.NET Core** host (`RestaurantCarol.Web`) that serves the client with security headers. Both use the same SQL Server database. The whole application (UI, code, database schema and data) is in English and prices are shown in **RON**.
+
+The UI is written only with **MudBlazor** components (MudBlazor 9.7, dark theme in `RestaurantCarol.Client/Layout/CarolTheme.cs`): the `.razor` files contain no raw HTML elements. Global styles for the background, round pictures and a few sizes are in `wwwroot/css/app.css`. The only HTML file is `wwwroot/index.html`, the host page that loads the WebAssembly app (and shows the loading screen).
 
 ## Roles and scenarios (web)
 
@@ -15,27 +17,27 @@ A restaurant ordering and management app built with **.NET 8**: an **ASP.NET Cor
 | **Manager** | Everything a chef and a driver can do, plus: all orders (active or full history), cancel any unfinished order, daily statistics, low-stock report. |
 
 Pricing rules (configurable in `appsettings.json`, section `Orders`):
-- 5% discount if the food costs at least 200 lei **or** the customer has at least 3 delivered orders in the last 30 days;
-- 15 lei delivery when the order (after discount) is under 100 lei, otherwise free;
-- 1 loyalty point for every 10 lei of a non-cancelled order.
+- 5% discount if the food costs at least 200 RON **or** the customer has at least 3 delivered orders in the last 30 days;
+- 15 RON delivery when the order (after discount) is under 100 RON, otherwise free;
+- 1 loyalty point for every 10 RON of a non-cancelled order.
 
 Prices are always read from the database on the server: the browser only sends dish ids and quantities.
 
 Stock is **reserved when an order is placed** and released if the order is cancelled, so two orders cannot both get the last portions.
 
-Features available only in the WPF app for now: photo upload, category management, combo menu management.
+Categories and combo menus are defined in the database (see `Database/04_SeedData.sql`); the web app reads them but does not edit them.
 
 ## Architecture
 
 ```
-RestaurantCarol.Client   Blazor WebAssembly UI (pages, components, typed HTTP clients)
+RestaurantCarol.Web      Site host: serves the Blazor client with HTTP security headers and .htaccess rules
+RestaurantCarol.Client   Blazor WebAssembly UI built with MudBlazor (pages, components, typed HTTP clients)
         │  HTTP + JSON, JWT in the Authorization header
 RestaurantCarol.API      Controllers → Services (business rules) → repository interfaces
 RestaurantCarol.Gateway  Repositories (ADO.NET, stored procedures only)
 RestaurantCarol.Domain   Entities, enums, repository interfaces (no dependencies)
 RestaurantCarol.Shared   DTOs shared by API and Client (same validation attributes on both sides)
 RestaurantCarol.Infrastructure  JWT, BCrypt password hashing, global exception middleware
-RestaurantCarol.WPF      Original desktop application
 ```
 
 Security notes:
@@ -45,27 +47,27 @@ Security notes:
 
 ## Database
 
-SQL Server 2017 or newer (the scripts use `STRING_AGG` and `CREATE OR ALTER`). The schema is in Third Normal Form: totals, loyalty points and the default address are not stored twice; they are computed from the data they depend on (views `PuncteFidelitate`, `ComandaDetalii`). All data access goes through stored procedures; placing an order, changing its status and deleting a dish run inside transactions.
+SQL Server 2017 or newer (the scripts use `STRING_AGG` and `CREATE OR ALTER`). The schema is in Third Normal Form: totals, loyalty points and the default address are not stored twice; they are computed from the data they depend on (views `LoyaltyPoints`, `OrderDetails`). All data access goes through stored procedures; placing an order, changing its status and deleting a dish run inside transactions.
 
 ### New database
 Run the scripts from the `Database` folder in this order (SSMS or `sqlcmd`):
 
-1. `01_CreareTabele.sql` – creates the database and the tables
-2. `02_TipuriTabel.sql` – table types used as procedure parameters
-3. `03_ProceduriStocate.sql` – views and stored procedures
-4. `04_DateDeTest.sql` – test data (optional)
+1. `01_CreateTables.sql` – creates the database and the tables
+2. `02_TableTypes.sql` – table types used as procedure parameters
+3. `03_StoredProcedures.sql` – views and stored procedures
+4. `04_SeedData.sql` – test data (optional)
 
-### Existing database (created with the old scripts)
-Back it up, then run `05_MigrareBazaExistenta.sql`, `06_PlataOnline.sql`, `02_TipuriTabel.sql` and `03_ProceduriStocate.sql`. The migration moves the old delivery addresses into the `AdresaLivrare` table, drops the redundant columns and reserves stock for orders that are still in progress.
+### Existing database (created with the old Romanian schema)
+Back it up, then run `01_CreateTables.sql`, `05_MigrateFromRomanianSchema.sql`, `02_TableTypes.sql` and `03_StoredProcedures.sql`. The migration copies every row into the new English tables (translating roles, order statuses, category types and the menu texts), then drops the old tables, views, procedures and table types. It runs in a single transaction: if anything fails, nothing is changed.
 
-### Test accounts
+### Test accounts (created by `04_SeedData.sql`)
 
 | Role | Email | Password |
 |---|---|---|
-| Customer | ion.popescu@test.ro | Client123! |
-| Chef | maria.ionescu@carol.ro | Bucatar123! |
+| Customer | customer@carol.ro | Customer123! |
+| Chef | chef@carol.ro | Chef123! |
 | Manager | manager@carol.ro | Manager123! |
-| Delivery driver | george@livrator.com | livrator |
+| Delivery driver | driver1@carol.ro, driver2@carol.ro | Driver123! |
 
 ## How to Run
 
@@ -73,28 +75,28 @@ Back it up, then run `05_MigrareBazaExistenta.sql`, `06_PlataOnline.sql`, `02_Ti
 
 1. Clone the repo.
 2. Create the database (see above).
-3. Update the connection string `RestaurantDB` in `RestaurantCarol.API/appsettings.json` (and `RestaurantCarol.WPF/App.config`) with your SQL Server instance name.
+3. Update the connection string `RestaurantDB` in `RestaurantCarol.API/appsettings.json` with your SQL Server instance name.
 4. The JWT signing key for development is in `RestaurantCarol.API/appsettings.Development.json`. For any other environment set `Jwt__Key` (at least 32 characters) as an environment variable or user secret; the API refuses to start without it.
 5. Set multiple startup projects in Visual Studio: `RestaurantCarol.API` (profile **https**) and `RestaurantCarol.Web`, then press F5. `RestaurantCarol.Web` serves the Blazor client at https://localhost:7284 with the security headers and `.htaccess` rules; the client expects the API at `https://localhost:7243/` (setting `ApiBaseUrl`). (`RestaurantCarol.Client` can still be started alone, but without the HTTP security headers.)
 6. Login and registration use Google reCAPTCHA v2. `appsettings.json` contains Google's official **test keys** (the box shows "for testing purposes only" and accepts every answer). For real keys create a *reCAPTCHA v2 → "I'm not a robot"* site at https://www.google.com/recaptcha/admin with the domain `localhost`, put the site key in `Recaptcha:SiteKey` and the secret key in user secrets: `dotnet user-secrets set "Recaptcha:SecretKey" "<secret>" --project RestaurantCarol.API`.
 
 ## Tests and CI
 
-`RestaurantCarol.Tests` (xUnit) covers the order pricing rules (`OrderPricingCalculator`), the shopping cart (`CartService`) and the mapping of exceptions to HTTP status codes (`ExceptionHandlingMiddleware`). Run them with:
+`RestaurantCarol.Tests` (xUnit) covers the order pricing rules (`OrderPricingCalculator`), the shopping cart (`CartService`), the mapping of exceptions to HTTP status codes (`ExceptionHandlingMiddleware`) and the security rules (`SecurityTests`, `HardeningTests`). Run them with:
 
 ```
 dotnet test RestaurantCarol.Tests
 ```
 
-The GitHub Actions workflow `.github/workflows/ci.yml` builds the API and the Blazor client and runs the tests on every push and pull request to `main`.
+The GitHub Actions workflow `.github/workflows/ci.yml` builds the API, the Blazor client and the site host and runs the tests on every push and pull request to `main`.
 
 ## Activity log
 
-Every API request is written to `RestaurantCarol.API/logs/activitate-YYYYMMDD.log` (one file per day, kept for 30 days): who made it (email and role, or guest), the method and address, the HTTP status and the duration. Logins (successful and failed), new accounts, placed orders and online payments get their own entries. Warnings and errors also go to `logs/erori-YYYYMMDD.log`. The manager can read and search the log from the site, on the **Jurnal activitate** page (`/logs`). Logging uses Serilog.
+Every API request is written to `RestaurantCarol.API/logs/activity-YYYYMMDD.log` (one file per day, kept for 30 days): who made it (email and role, or guest), the method and address, the HTTP status and the duration. Logins (successful and failed), new accounts, placed orders and online payments get their own entries. Warnings and errors also go to `logs/errors-YYYYMMDD.log`. The manager can read and search the log from the site, on the **Activity log** page (`/logs`). Logging uses Serilog.
 
 ## Online payments (Stripe, test mode)
 
-At checkout the customer chooses cash on delivery or card. Card payments go through Stripe Checkout: the API computes the total, sends the customer to Stripe's payment page and, when they come back, checks the payment directly with Stripe before saving the order. A payment creates at most one order (unique index on `Comanda.IdPlataStripe`). If the order cannot be saved after payment (stock ran out) or a paid order is cancelled, the money is refunded automatically.
+At checkout the customer chooses cash on delivery or card. Card payments go through Stripe Checkout: the API computes the total, sends the customer to Stripe's payment page and, when they come back, checks the payment directly with Stripe before saving the order. A payment creates at most one order (unique index on `CustomerOrder.StripePaymentId`). If the order cannot be saved after payment (stock ran out) or a paid order is cancelled, the money is refunded automatically.
 
 Setup (test mode, no real money):
 1. Create a free account at https://dashboard.stripe.com and copy the **secret test key** (`sk_test_...`) from Developers → API keys.
@@ -118,10 +120,9 @@ The workflow `.github/workflows/deploy-pages.yml` publishes the Blazor client to
 |---|---|---|
 | **CSRF** | The JWT travels in the `Authorization` header, never in a cookie, so a foreign site cannot make the browser send it. In addition, every modifying request (POST/PUT/PATCH/DELETE) must come from an allowed origin (`Origin`/`Referer` check), and CORS only allows the listed sites (`Cors:AllowedOrigins`). | `Infrastructure/Security/CsrfProtectionMiddleware.cs`, `Program.cs` |
 | **XSS** | Blazor HTML-encodes all displayed text (the project never renders raw HTML). Free-text inputs (names, addresses, dish name and description) reject `<` and `>` with the `[NoHtml]` attribute, in the browser and on the server. The site has a Content-Security-Policy (only its own scripts, no inline scripts); API responses carry `Content-Security-Policy: default-src 'none'` and `X-Content-Type-Options: nosniff`. | `Shared/Validation/NoHtmlAttribute.cs`, `wwwroot/index.html`, `Infrastructure/Security/SecurityHeadersMiddleware.cs` |
-| **SQL injection** | All database access goes through stored procedures with typed `SqlParameter`s (`CommandType.StoredProcedure`); user input is never concatenated into SQL, and the procedures use no dynamic SQL. | `Gateway/Repositories/*`, `Database/03_ProceduriStocate.sql` |
-| **File size** | Dish images (chef/manager, *Gestionare meniu*) are limited to **12 MB**: checked in the browser, by the server before reading the request (`RequestSizeLimit`) and exactly on the file. | `Shared/Validation/FileUploadRules.cs`, `MenuController.UploadDishImage` |
+| **SQL injection** | All database access goes through stored procedures with typed `SqlParameter`s (`CommandType.StoredProcedure`); user input is never concatenated into SQL, and the procedures use no dynamic SQL. | `Gateway/Repositories/*`, `Database/03_StoredProcedures.sql` |
+| **File size** | Dish images (chef/manager, *Menu management*) are limited to **12 MB**: checked in the browser, by the server before reading the request (`RequestSizeLimit`) and exactly on the file. | `Shared/Validation/FileUploadRules.cs`, `MenuController.UploadDishImage` |
 | **File extensions** | Only `.jpg`, `.jpeg`, `.png`, `.webp` are accepted (allow-list). The server also checks the file's binary signature, so an `.exe` renamed to `.png` is rejected. Uploaded files get a new random name and are served only from `/uploads`. | `Infrastructure/Security/ImageFileValidator.cs`, `API/Services/ImageUploadService.cs` |
-
 | **Rate limiting** | Each client (IP address) may make at most **100 API requests per minute**. Further requests are blocked until the minute ends: `429 Too Many Requests` with a `Retry-After` header. Static files (dish images) are not counted. | `Infrastructure/Security/RateLimitingSetup.cs` |
 | **CAPTCHA** | Login and registration require the Google reCAPTCHA v2 "I'm not a robot" box. The token is verified by the API with Google (`siteverify`) before the password is checked, so bots cannot try passwords or create accounts in bulk. | `Components/Captcha.razor`, `wwwroot/js/recaptcha.js`, `Gateway/Captcha/RecaptchaVerifier.cs`, `AuthController` |
 | **Steganography** | An uploaded image is never stored as received: it is decoded to pixels and rebuilt (ImageSharp). This removes data appended after the end of the image, all metadata (EXIF, XMP, IPTC, text chunks) and messages hidden in the least significant bit of each colour (those bits are randomized: invisible, at most 1/255 difference). Images larger than 6000×6000 or that cannot be decoded are rejected. | `Infrastructure/Security/ImageSanitizer.cs`, `API/Services/ImageUploadService.cs` |

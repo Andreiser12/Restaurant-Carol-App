@@ -1,0 +1,23 @@
+@* − quantity + : the quantity of a dish (dish details, cart, checkout). Never goes above the cart limit. *@
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+    <MudIconButton Icon="@Icons.Material.Filled.Remove" Size="@ButtonSize" Variant="Variant.Outlined" Color="Color.Primary"
+                   Disabled="@(Value <= (AllowZero ? 0 : 1))" aria-label="@($"Decrease the quantity of {Name}")"
+                   OnClick="() => ValueChanged.InvokeAsync(Value - 1)" />
+    <MudText Typo="Typo.h6" Align="Align.Center" Class="carol-qty" aria-live="polite">@Value</MudText>
+    <MudIconButton Icon="@Icons.Material.Filled.Add" Size="@ButtonSize" Variant="Variant.Outlined" Color="Color.Primary"
+                   Disabled="@(Value >= CartService.MaxQuantityPerDish)" aria-label="@($"Increase the quantity of {Name}")"
+                   OnClick="() => ValueChanged.InvokeAsync(Value + 1)" />
+</MudStack>
+
+@code {
+    [Parameter] public int Value { get; set; } = 1;
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+
+    /// <summary>The dish name, for screen readers.</summary>
+    [Parameter] public string Name { get; set; } = string.Empty;
+
+    /// <summary>In the cart "−" on quantity 1 removes the dish; in the dish details the minimum is 1.</summary>
+    [Parameter] public bool AllowZero { get; set; }
+
+    [Parameter] public Size ButtonSize { get; set; } = Size.Small;
+}

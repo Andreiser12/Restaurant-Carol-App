@@ -16,30 +16,30 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
     public async Task<int> PlaceOrderAsync(Order order)
     {
-        // Produsele comenzii se trimit intr-un singur apel, ca parametru de tip tabel
-        // (dbo.ItemComandaType). Procedura le insereaza intr-o tranzactie impreuna cu comanda.
+        // The order items are sent in a single call, as a table-valued parameter
+        // (dbo.OrderItemType). The procedure inserts them in one transaction together with the order.
         var items = new DataTable();
-        items.Columns.Add("IdPreparat", typeof(int));
-        items.Columns.Add("IdMeniu", typeof(int));
-        items.Columns.Add("Cantitate", typeof(int));
+        items.Columns.Add("DishId", typeof(int));
+        items.Columns.Add("MenuId", typeof(int));
+        items.Columns.Add("Quantity", typeof(int));
         foreach (var item in order.Items)
         {
             items.Rows.Add(DbValue(item.DishId), DbValue(item.MenuId), item.Quantity);
         }
 
         await using var connection = await OpenConnectionAsync();
-        await using var command = Procedure(connection, "PlaseazaComanda");
-        command.Parameters.Add(new SqlParameter("@idUtilizator", order.UserId));
-        command.Parameters.Add(new SqlParameter("@idAdresaLivrare", DbValue(order.AddressId)));
-        command.Parameters.Add(new SqlParameter("@codComanda", order.Code));
-        command.Parameters.Add(new SqlParameter("@oraEstimataLivrare", DbValue(order.EstimatedDelivery)));
-        command.Parameters.Add(new SqlParameter("@costMancare", order.FoodCost));
-        command.Parameters.Add(new SqlParameter("@costTransport", order.DeliveryCost));
+        await using var command = Procedure(connection, "PlaceOrder");
+        command.Parameters.Add(new SqlParameter("@userId", order.UserId));
+        command.Parameters.Add(new SqlParameter("@deliveryAddressId", DbValue(order.AddressId)));
+        command.Parameters.Add(new SqlParameter("@orderCode", order.Code));
+        command.Parameters.Add(new SqlParameter("@estimatedDelivery", DbValue(order.EstimatedDelivery)));
+        command.Parameters.Add(new SqlParameter("@foodCost", order.FoodCost));
+        command.Parameters.Add(new SqlParameter("@deliveryCost", order.DeliveryCost));
         command.Parameters.Add(new SqlParameter("@discount", order.Discount));
-        command.Parameters.Add(TableParameter("@itemeComanda", "dbo.ItemComandaType", items));
-        var idParam = OutputInt("@idComanda");
+        command.Parameters.Add(TableParameter("@orderItems", "dbo.OrderItemType", items));
+        var idParam = OutputInt("@orderId");
         command.Parameters.Add(idParam);
-        command.Parameters.Add(new SqlParameter("@idPlataStripe", DbValue(order.PaymentId)));
+        command.Parameters.Add(new SqlParameter("@stripePaymentId", DbValue(order.PaymentId)));
 
         await command.ExecuteNonQueryAsync();
         return (int)idParam.Value;
@@ -47,36 +47,36 @@ public class OrderRepository : BaseRepository, IOrderRepository
 
     public async Task<Order?> GetByIdAsync(int orderId)
     {
-        var orders = await QueryOrdersAsync("GetComandaById", new SqlParameter("@idComanda", orderId));
+        var orders = await QueryOrdersAsync("GetOrderById", new SqlParameter("@orderId", orderId));
         return orders.FirstOrDefault();
     }
 
     public Task<List<Order>> GetForCustomerAsync(int userId) =>
-        QueryOrdersAsync("GetComenziClient",
-            new SqlParameter("@idUtilizator", userId),
-            new SqlParameter("@doarActive", SqlDbType.Bit) { Value = false });
+        QueryOrdersAsync("GetCustomerOrders",
+            new SqlParameter("@userId", userId),
+            new SqlParameter("@activeOnly", SqlDbType.Bit) { Value = false });
 
     public Task<List<Order>> GetAllAsync(bool activeOnly) =>
-        QueryOrdersAsync("GetComenziManager",
-            new SqlParameter("@doarActive", SqlDbType.Bit) { Value = activeOnly });
+        QueryOrdersAsync("GetManagerOrders",
+            new SqlParameter("@activeOnly", SqlDbType.Bit) { Value = activeOnly });
 
     public Task<List<Order>> GetOutForDeliveryAsync() =>
-        QueryOrdersAsync("GetComenziLivrator");
+        QueryOrdersAsync("GetDeliveryOrders");
 
     public async Task UpdateStatusAsync(int orderId, OrderStatus status)
     {
         await using var connection = await OpenConnectionAsync();
-        await using var command = Procedure(connection, "UpdateStareComanda");
-        command.Parameters.Add(new SqlParameter("@idComanda", orderId));
-        command.Parameters.Add(new SqlParameter("@nouaStare", DbEnumMapper.ToDb(status)));
+        await using var command = Procedure(connection, "UpdateOrderStatus");
+        command.Parameters.Add(new SqlParameter("@orderId", orderId));
+        command.Parameters.Add(new SqlParameter("@newStatus", DbEnumMapper.ToDb(status)));
         await command.ExecuteNonQueryAsync();
     }
 
     public async Task<int?> GetOrderIdByPaymentAsync(string paymentId)
     {
         await using var connection = await OpenConnectionAsync();
-        await using var command = Procedure(connection, "GetIdComandaByPlata");
-        command.Parameters.Add(new SqlParameter("@idPlataStripe", paymentId));
+        await using var command = Procedure(connection, "GetOrderIdByPayment");
+        command.Parameters.Add(new SqlParameter("@stripePaymentId", paymentId));
         var result = await command.ExecuteScalarAsync();
         return result is int id ? id : null;
     }
@@ -84,16 +84,16 @@ public class OrderRepository : BaseRepository, IOrderRepository
     public async Task<int> CountRecentOrdersAsync(int userId, int days)
     {
         await using var connection = await OpenConnectionAsync();
-        await using var command = Procedure(connection, "GetNrComenziClientInInterval");
-        command.Parameters.Add(new SqlParameter("@idUtilizator", userId));
-        command.Parameters.Add(new SqlParameter("@zile", days));
+        await using var command = Procedure(connection, "GetCustomerOrderCountInInterval");
+        command.Parameters.Add(new SqlParameter("@userId", userId));
+        command.Parameters.Add(new SqlParameter("@days", days));
         return Convert.ToInt32(await command.ExecuteScalarAsync());
     }
 
     /// <summary>
-    /// Procedurile de comenzi intorc doua seturi de rezultate: antetele comenzilor,
-    /// apoi produsele lor. Le legam prin IdComanda folosind un Dictionary
-    /// (cautare in O(1) in loc de a parcurge lista de comenzi pentru fiecare produs).
+    /// The order procedures return two result sets: the order headers,
+    /// then their items. They are linked by OrderId using a Dictionary
+    /// (O(1) lookup instead of walking the order list for every item).
     /// </summary>
     private async Task<List<Order>> QueryOrdersAsync(string procedureName, params SqlParameter[] parameters)
     {
@@ -109,21 +109,21 @@ public class OrderRepository : BaseRepository, IOrderRepository
         {
             var order = new Order
             {
-                Id = reader.GetInt32(reader.GetOrdinal("IdComanda")),
-                Code = reader.GetString(reader.GetOrdinal("CodComanda")),
-                UserId = reader.GetInt32(reader.GetOrdinal("IdUtilizator")),
-                AddressId = reader.GetNullableInt("IdAdresaLivrare"),
-                CreatedAt = reader.GetDateTime(reader.GetOrdinal("DataComanda")),
-                EstimatedDelivery = reader.GetNullableDateTime("OraEstimataLivrare"),
-                FoodCost = reader.GetDecimal(reader.GetOrdinal("CostMancare")),
-                DeliveryCost = reader.GetDecimal(reader.GetOrdinal("CostTransport")),
+                Id = reader.GetInt32(reader.GetOrdinal("OrderId")),
+                Code = reader.GetString(reader.GetOrdinal("OrderCode")),
+                UserId = reader.GetInt32(reader.GetOrdinal("UserId")),
+                AddressId = reader.GetNullableInt("DeliveryAddressId"),
+                CreatedAt = reader.GetDateTime(reader.GetOrdinal("OrderDate")),
+                EstimatedDelivery = reader.GetNullableDateTime("EstimatedDelivery"),
+                FoodCost = reader.GetDecimal(reader.GetOrdinal("FoodCost")),
+                DeliveryCost = reader.GetDecimal(reader.GetOrdinal("DeliveryCost")),
                 Discount = reader.GetDecimal(reader.GetOrdinal("Discount")),
-                Status = DbEnumMapper.ToOrderStatus(reader.GetString(reader.GetOrdinal("Stare"))),
-                PaymentId = reader.GetNullableString("IdPlataStripe"),
-                CustomerLastName = reader.GetString(reader.GetOrdinal("NumeClient")),
-                CustomerFirstName = reader.GetString(reader.GetOrdinal("PrenumeClient")),
-                CustomerPhone = reader.GetNullableString("TelefonClient"),
-                DeliveryAddress = reader.GetString(reader.GetOrdinal("AdresaLivrareCompleta"))
+                Status = DbEnumMapper.ToOrderStatus(reader.GetString(reader.GetOrdinal("Status"))),
+                PaymentId = reader.GetNullableString("StripePaymentId"),
+                CustomerLastName = reader.GetString(reader.GetOrdinal("CustomerLastName")),
+                CustomerFirstName = reader.GetString(reader.GetOrdinal("CustomerFirstName")),
+                CustomerPhone = reader.GetNullableString("CustomerPhone"),
+                DeliveryAddress = reader.GetString(reader.GetOrdinal("FullDeliveryAddress"))
             };
             orders.Add(order);
             byId[order.Id] = order;
@@ -133,21 +133,21 @@ public class OrderRepository : BaseRepository, IOrderRepository
         {
             while (await reader.ReadAsync())
             {
-                int orderId = reader.GetInt32(reader.GetOrdinal("IdComanda"));
+                int orderId = reader.GetInt32(reader.GetOrdinal("OrderId"));
                 if (!byId.TryGetValue(orderId, out var order))
                     continue;
 
-                var menuId = reader.GetNullableInt("IdMeniu");
+                var menuId = reader.GetNullableInt("MenuId");
                 order.Items.Add(new OrderItem
                 {
-                    Id = reader.GetInt32(reader.GetOrdinal("IdItemComanda")),
+                    Id = reader.GetInt32(reader.GetOrdinal("OrderItemId")),
                     OrderId = orderId,
-                    DishId = reader.GetNullableInt("IdPreparat"),
+                    DishId = reader.GetNullableInt("DishId"),
                     MenuId = menuId,
-                    Quantity = reader.GetInt32(reader.GetOrdinal("Cantitate")),
+                    Quantity = reader.GetInt32(reader.GetOrdinal("Quantity")),
                     Name = (menuId.HasValue
-                        ? reader.GetNullableString("DenumireMeniu")
-                        : reader.GetNullableString("DenumirePreparat")) ?? "Produs indisponibil"
+                        ? reader.GetNullableString("MenuName")
+                        : reader.GetNullableString("DishName")) ?? "Unavailable item"
                 });
             }
         }

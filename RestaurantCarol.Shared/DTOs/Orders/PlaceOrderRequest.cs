@@ -3,18 +3,18 @@ using System.ComponentModel.DataAnnotations;
 namespace RestaurantCarol.Shared.DTOs.Orders;
 
 /// <summary>
-/// Clientul trimite DOAR ce produse vrea si in ce cantitate.
-/// Preturile, discountul si transportul se calculeaza pe server, din baza de date:
-/// un pret venit din browser ar putea fi modificat de oricine.
+/// The client sends ONLY which items it wants and in what quantity.
+/// Prices, discount and delivery are computed on the server, from the database:
+/// a price coming from the browser could be changed by anyone.
 /// </summary>
 public class PlaceOrderRequest
 {
-    [Range(1, int.MaxValue, ErrorMessage = "Alege o adresa de livrare.")]
+    [Range(1, int.MaxValue, ErrorMessage = "Choose a delivery address.")]
     public int AddressId { get; set; }
 
     [Required]
-    [MinLength(1, ErrorMessage = "Cosul este gol.")]
-    [MaxLength(50, ErrorMessage = "O comanda poate avea maxim 50 de produse diferite.")]
+    [MinLength(1, ErrorMessage = "The cart is empty.")]
+    [MaxLength(50, ErrorMessage = "An order can have at most 50 different items.")]
     public List<OrderItemRequest> Items { get; set; } = new();
 }
 
@@ -23,6 +23,6 @@ public class OrderItemRequest
     [Range(1, int.MaxValue)]
     public int DishId { get; set; }
 
-    [Range(1, 50, ErrorMessage = "Cantitatea trebuie sa fie intre 1 si 50.")]
+    [Range(1, 50, ErrorMessage = "The quantity must be between 1 and 50.")]
     public int Quantity { get; set; }
 }

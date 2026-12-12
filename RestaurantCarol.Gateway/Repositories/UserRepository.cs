@@ -15,7 +15,7 @@ public class UserRepository : BaseRepository, IUserRepository
     public async Task<User?> GetByEmailAsync(string email)
     {
         await using var connection = await OpenConnectionAsync();
-        await using var command = Procedure(connection, "GetUtilizatorByEmail");
+        await using var command = Procedure(connection, "GetUserByEmail");
         command.Parameters.Add(new SqlParameter("@email", email.Trim()));
 
         await using var reader = await command.ExecuteReaderAsync();
@@ -25,8 +25,8 @@ public class UserRepository : BaseRepository, IUserRepository
     public async Task<User?> GetByIdAsync(int id)
     {
         await using var connection = await OpenConnectionAsync();
-        await using var command = Procedure(connection, "GetUtilizatorById");
-        command.Parameters.Add(new SqlParameter("@idUtilizator", id));
+        await using var command = Procedure(connection, "GetUserById");
+        command.Parameters.Add(new SqlParameter("@userId", id));
 
         await using var reader = await command.ExecuteReaderAsync();
         return await reader.ReadAsync() ? MapUser(reader) : null;
@@ -45,14 +45,14 @@ public class UserRepository : BaseRepository, IUserRepository
     public async Task<int> CreateUserAsync(User user)
     {
         await using var connection = await OpenConnectionAsync();
-        await using var command = Procedure(connection, "AddUtilizator");
-        command.Parameters.Add(new SqlParameter("@nume", user.LastName));
-        command.Parameters.Add(new SqlParameter("@prenume", user.FirstName));
+        await using var command = Procedure(connection, "AddUser");
+        command.Parameters.Add(new SqlParameter("@lastName", user.LastName));
+        command.Parameters.Add(new SqlParameter("@firstName", user.FirstName));
         command.Parameters.Add(new SqlParameter("@email", user.Email));
-        command.Parameters.Add(new SqlParameter("@telefon", DbValue(user.PhoneNumber)));
-        command.Parameters.Add(new SqlParameter("@parolaHash", user.PasswordHash));
-        command.Parameters.Add(new SqlParameter("@rol", DbEnumMapper.ToDb(user.Role)));
-        var idParam = OutputInt("@idUtilizator");
+        command.Parameters.Add(new SqlParameter("@phone", DbValue(user.PhoneNumber)));
+        command.Parameters.Add(new SqlParameter("@passwordHash", user.PasswordHash));
+        command.Parameters.Add(new SqlParameter("@role", DbEnumMapper.ToDb(user.Role)));
+        var idParam = OutputInt("@userId");
         command.Parameters.Add(idParam);
 
         await command.ExecuteNonQueryAsync();
@@ -61,13 +61,13 @@ public class UserRepository : BaseRepository, IUserRepository
 
     private static User MapUser(SqlDataReader reader) => new()
     {
-        Id = reader.GetInt32(reader.GetOrdinal("IdUtilizator")),
-        LastName = reader.GetString(reader.GetOrdinal("Nume")),
-        FirstName = reader.GetString(reader.GetOrdinal("Prenume")),
+        Id = reader.GetInt32(reader.GetOrdinal("UserId")),
+        LastName = reader.GetString(reader.GetOrdinal("LastName")),
+        FirstName = reader.GetString(reader.GetOrdinal("FirstName")),
         Email = reader.GetString(reader.GetOrdinal("Email")),
-        PhoneNumber = reader.GetNullableString("Telefon"),
-        PasswordHash = reader.GetString(reader.GetOrdinal("ParolaHash")),
-        Role = DbEnumMapper.ToUserRole(reader.GetString(reader.GetOrdinal("Rol"))),
-        LoyaltyPoints = reader.GetInt32(reader.GetOrdinal("Puncte"))
+        PhoneNumber = reader.GetNullableString("Phone"),
+        PasswordHash = reader.GetString(reader.GetOrdinal("PasswordHash")),
+        Role = DbEnumMapper.ToUserRole(reader.GetString(reader.GetOrdinal("Role"))),
+        LoyaltyPoints = reader.GetInt32(reader.GetOrdinal("Points"))
     };
 }

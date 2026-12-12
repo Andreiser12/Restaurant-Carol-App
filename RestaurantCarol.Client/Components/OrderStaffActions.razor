@@ -1,37 +1,39 @@
 @*
-    Butoanele de schimbare a starii unei comenzi pentru personal.
-    Arata doar pasul urmator permis (aceleasi reguli ca pe server, in OrderService):
-      Inregistrata -> Se pregateste -> A plecat la client ; Anulare doar pentru manager.
-    Serverul verifica oricum tranzitia: daca cineva trimite manual o cerere nepermisa, primeste 400.
+    The buttons that change the status of an order, for staff.
+    Only the next allowed step is shown (the same rules as on the server, in OrderService):
+      Registered -> Preparing -> Out for delivery ; Cancelling only for the manager.
+    The server checks the transition anyway: if someone sends a forbidden request manually, they get 400.
 *@
 @inject IOrderHttpClient OrderClient
-@inject IJSRuntime JS
+@inject IDialogService Dialogs
 
-@switch (Order.Status)
-{
-    case OrderStatus.Registered:
-        <button type="button" class="btn-table btn-table-gold" disabled="@isBusy"
-                @onclick="() => ChangeAsync(OrderStatus.Preparing)">Incepe pregatirea</button>
-        break;
-    case OrderStatus.Preparing:
-        <button type="button" class="btn-table btn-table-gold" disabled="@isBusy"
-                @onclick="() => ChangeAsync(OrderStatus.OutForDelivery)">Trimite la livrare</button>
-        break;
-}
-@if (IsManager && Order.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled))
-{
-    <button type="button" class="btn-table btn-table-danger" disabled="@isBusy"
-            @onclick="() => ChangeAsync(OrderStatus.Cancelled)">Anuleaza</button>
-}
+<MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">
+    @switch (Order.Status)
+    {
+        case OrderStatus.Registered:
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="isBusy"
+                       OnClick="() => ChangeAsync(OrderStatus.Preparing)">Start preparing</MudButton>
+            break;
+        case OrderStatus.Preparing:
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="isBusy"
+                       OnClick="() => ChangeAsync(OrderStatus.OutForDelivery)">Send for delivery</MudButton>
+            break;
+    }
+    @if (IsManager && Order.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled))
+    {
+        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Disabled="isBusy"
+                   OnClick="() => ChangeAsync(OrderStatus.Cancelled)">Cancel</MudButton>
+    }
+</MudStack>
 
 @code {
     [Parameter, EditorRequired] public OrderDto Order { get; set; } = default!;
     [Parameter] public bool IsManager { get; set; }
 
-    /// <summary>Apelat cu mesajul de succes; pagina reincarca lista.</summary>
+    /// <summary>Called with the success message; the page reloads the list.</summary>
     [Parameter] public EventCallback<string> OnChanged { get; set; }
 
-    /// <summary>Apelat cu mesajul de eroare primit de la server.</summary>
+    /// <summary>Called with the error message received from the server.</summary>
     [Parameter] public EventCallback<string> OnError { get; set; }
 
     private bool isBusy;
@@ -39,7 +41,8 @@
     private async Task ChangeAsync(OrderStatus newStatus)
     {
         if (newStatus == OrderStatus.Cancelled &&
-            !await JS.InvokeAsync<bool>("confirm", $"Anulezi comanda {Order.Code}? Clientul va vedea comanda ca anulata."))
+            !await Dialogs.ConfirmAsync("Cancel the order",
+                $"Cancel order {Order.Code}? The customer will see the order as cancelled.", "Cancel the order"))
             return;
 
         isBusy = true;
@@ -47,8 +50,8 @@
         isBusy = false;
 
         if (result.Success)
-            await OnChanged.InvokeAsync($"Comanda {Order.Code}: {newStatus.ToDisplayText()}.");
+            await OnChanged.InvokeAsync($"Order {Order.Code}: {newStatus.ToDisplayText()}.");
         else
-            await OnError.InvokeAsync(result.Error ?? "Operatia nu a reusit.");
+            await OnError.InvokeAsync(result.Error ?? "The operation did not succeed.");
     }
 }

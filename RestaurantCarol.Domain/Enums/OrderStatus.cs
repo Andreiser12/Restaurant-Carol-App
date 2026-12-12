@@ -1,9 +1,9 @@
 namespace RestaurantCarol.Domain.Enums;
 
 /// <summary>
-/// Starile prin care trece o comanda. Ordinea fireasca:
+/// The states an order goes through. The natural order:
 /// Registered -> Preparing -> OutForDelivery -> Delivered.
-/// Cancelled este o stare finala la care se poate ajunge inainte de livrare.
+/// Cancelled is a final state that can be reached before delivery.
 /// </summary>
 public enum OrderStatus
 {

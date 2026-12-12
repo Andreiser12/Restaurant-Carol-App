@@ -1,0 +1,11 @@
+@* The content card of an inner page, under the PageHeader. *@
+<MudContainer MaxWidth="@MaxWidth" Class="py-6">
+    <MudPaper Elevation="8" Class="carol-card pa-4 pa-sm-6">
+        @ChildContent
+    </MudPaper>
+</MudContainer>
+
+@code {
+    [Parameter] public MaxWidth MaxWidth { get; set; } = MaxWidth.Large;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

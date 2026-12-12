@@ -1,60 +1,36 @@
 @page "/"
-@inject NavigationManager Navigation
+@inject IDialogService Dialogs
 
 <PageTitle>Restaurant Carol - European Cuisine Restaurant</PageTitle>
 
-<div class="restaurant-background-page">
-    <!-- Top Header with Double Logo -->
-    <header class="restaurant-header">
-        <img src="images/carol_logo.png" alt="Carol Logo Left" class="restaurant-logo" />
+<MudContainer MaxWidth="MaxWidth.Medium" Class="carol-background-page">
+    <BrandHeader />
 
-        <div class="restaurant-header-text">
-            <h1>Restaurant Carol</h1>
-            <p>European Cuisine Restaurant</p>
-        </div>
+    @* Carousel with a few dishes from the menu *@
+    <ImageCarousel Slides="slides" Label="Dishes from the Carol menu" />
 
-        <img src="images/carol_logo.png" alt="Carol Logo Right" class="restaurant-logo" />
-    </header>
-
-    <!-- Carusel cu cateva preparate din meniu -->
-    <ImageCarousel Slides="slides" Label="Preparate din meniul Carol" />
-
-    <!-- Center Card with Menu Actions -->
-    <div class="carol-card">
-        <button class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("menu")'>
-            Access as Guest
-        </button>
-
-        <button class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("login")'>
-            Sign In
-        </button>
-
-        <button class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("register")'>
-            Register
-        </button>
-
-        <p class="carol-subtext-gold">Interested in joining our team?</p>
-
-        <button class="btn-carol-gold" @onclick="HandleContactClick">
-            Contact Us
-        </button>
-    </div>
-</div>
+    <MudPaper Elevation="8" Class="carol-card pa-6 mx-auto mt-6">
+        <MudStack Spacing="3" AlignItems="AlignItems.Center">
+            <MudButton Href="menu" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true">Access as Guest</MudButton>
+            <MudButton Href="login" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true">Sign In</MudButton>
+            <MudButton Href="register" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true">Register</MudButton>
+            <MudText Color="Color.Primary" Class="mt-2">Interested in joining our team?</MudText>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" OnClick="ShowContactAsync">Contact Us</MudButton>
+        </MudStack>
+    </MudPaper>
+</MudContainer>
 
 @code {
-    [Inject] private IJSRuntime JS { get; set; } = default!;
-
     private readonly List<ImageCarousel.CarouselSlide> slides = new()
     {
-        new("images/pizzacarol.png", "Pizza Carol", "Reteta casei, coapta pe loc"),
-        new("images/mixgrill.png", "Mix Grill", "Pentru pofte mari"),
-        new("images/salatacaesar.png", "Salata Caesar", "Proaspata, cu pui la gratar"),
-        new("images/ciorbadeburta.png", "Ciorba de burta", "Traditie romaneasca"),
-        new("images/tiramisu.png", "Tiramisu", "Desertul perfect")
+        new("images/pizza-carol.png", "Pizza Carol", "The house recipe, baked on the spot"),
+        new("images/turkish-mixed-grill.png", "Mix Grill", "For big appetites"),
+        new("images/caesar-salad.png", "Caesar Salad", "Fresh, with grilled chicken"),
+        new("images/tripe-soup.png", "Tripe Soup", "A Romanian tradition"),
+        new("images/tiramisu.png", "Tiramisu", "The perfect dessert")
     };
 
-    private async Task HandleContactClick()
-    {
-        await JS.InvokeVoidAsync("alert", "For career opportunities and reservations, please contact us at: contact@restaurantcarol.ro or +40 700 000 000");
-    }
+    private Task ShowContactAsync() =>
+        Dialogs.ShowMessageBoxAsync("Contact us",
+            "For career opportunities and reservations, please contact us at: contact@restaurantcarol.ro or +40 700 000 000");
 }

@@ -4,9 +4,9 @@ using RestaurantCarol.Shared.Validation;
 namespace RestaurantCarol.Shared.DTOs.Auth;
 
 /// <summary>
-/// Datele trimise la inregistrare. Intentionat NU contine rolul: orice cont creat
-/// prin inregistrare este de client. Daca rolul ar veni de la client, oricine ar
-/// putea trimite (din Postman/Swagger) "role": 3 si ar deveni Manager.
+/// The data sent on registration. It intentionally does NOT contain the role: every account created
+/// by registration is a customer account. If the role came from the client, anyone could
+/// send (from Postman/Swagger) "role": 3 and become Manager.
 /// </summary>
 public class RegisterRequest
 {
@@ -33,7 +33,7 @@ public class RegisterRequest
     [StringLength(72, MinimumLength = 8, ErrorMessage = "Password must have between 8 and 72 characters.")]
     public string Password { get; set; } = string.Empty;
 
-    /// <summary>Tokenul primit de la widget-ul reCAPTCHA ("Nu sunt robot"), verificat pe server.</summary>
+    /// <summary>The token from the reCAPTCHA widget ("I'm not a robot"), checked on the server.</summary>
     [StringLength(4000)]
     public string? CaptchaToken { get; set; }
 }

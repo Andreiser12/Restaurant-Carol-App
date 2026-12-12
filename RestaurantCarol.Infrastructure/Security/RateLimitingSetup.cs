@@ -9,11 +9,11 @@ using RestaurantCarol.Infrastructure.Logging;
 namespace RestaurantCarol.Infrastructure.Security;
 
 /// <summary>
-/// Limitarea cererilor (rate limiting): fiecare client (adresa IP) poate face cel mult
-/// <see cref="PermitLimit"/> cereri catre API intr-un interval de <see cref="Window"/>.
-/// Cererile in plus sunt blocate temporar (raspuns 429 Too Many Requests) pana se termina intervalul,
-/// iar antetul Retry-After spune dupa cate secunde se poate incerca din nou.
-/// Protejeaza impotriva atacurilor de tip forta bruta (ghicirea parolelor) si a supraincarcarii serverului.
+/// Rate limiting: each client (IP address) can make at most
+/// <see cref="PermitLimit"/> requests to the API within <see cref="Window"/>.
+/// Further requests are blocked temporarily (429 Too Many Requests response) until the window ends,
+/// and the Retry-After header says after how many seconds to try again.
+/// It protects against brute-force attacks (password guessing) and server overload.
 /// </summary>
 public static class RateLimitingSetup
 {
@@ -28,7 +28,7 @@ public static class RateLimitingSetup
 
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
             {
-                // Doar cererile catre API; fisierele statice (ex: imaginile din /uploads) nu se numara.
+                // Only API requests; static files (e.g. the images in /uploads) are not counted.
                 if (!context.Request.Path.StartsWithSegments("/api"))
                     return RateLimitPartition.GetNoLimiter("static");
 
@@ -36,7 +36,7 @@ public static class RateLimitingSetup
                 {
                     PermitLimit = PermitLimit,
                     Window = Window,
-                    QueueLimit = 0,              // nu se pun in asteptare: cererile in plus sunt respinse imediat
+                    QueueLimit = 0,              // no queueing: extra requests are rejected immediately
                     AutoReplenishment = true
                 });
             });
@@ -51,18 +51,18 @@ public static class RateLimitingSetup
 
                 context.RequestServices.GetRequiredService<ILoggerFactory>()
                     .CreateLogger(ActivityLog.Category)
-                    .LogWarning("Rate limiting: clientul {Client} a depasit {Limit} cereri/minut, blocat {Seconds} s ({Method} {Path})",
+                    .LogWarning("Rate limiting: client {Client} exceeded {Limit} requests/minute, blocked for {Seconds} s ({Method} {Path})",
                         ClientKey(context), PermitLimit, retryAfter, context.Request.Method, context.Request.Path.Value);
 
                 await context.Response.WriteAsJsonAsync(new
                 {
-                    message = $"Prea multe cereri. Incearca din nou peste {retryAfter} secunde."
+                    message = $"Too many requests. Try again in {retryAfter} seconds."
                 }, cancellationToken);
             };
         });
     }
 
-    /// <summary>Identificarea clientului: adresa IP de la care vine cererea.</summary>
+    /// <summary>Identifies the client: the IP address the request comes from.</summary>
     public static string ClientKey(HttpContext context) =>
-        context.Connection.RemoteIpAddress?.ToString() ?? "necunoscut";
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 }

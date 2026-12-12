@@ -15,7 +15,7 @@ public class Order
     public decimal Discount { get; set; }
     public OrderStatus Status { get; set; }
 
-    /// <summary>Id-ul sesiunii de plata Stripe; null = plata numerar la livrare.</summary>
+    /// <summary>Stripe payment session id; null = cash on delivery.</summary>
     public string? PaymentId { get; set; }
 
     public bool IsPaidOnline => !string.IsNullOrEmpty(PaymentId);
@@ -28,12 +28,12 @@ public class Order
     public List<OrderItem> Items { get; set; } = new();
 
     /// <summary>
-    /// Totalul NU este stocat in baza de date (ar incalca 3NF);
-    /// se calculeaza din valorile care sunt stocate.
+    /// The total is NOT stored in the database (it would break 3NF);
+    /// it is computed from the stored values.
     /// </summary>
     public decimal Total => FoodCost + DeliveryCost - Discount;
 
-    /// <summary>1 punct de fidelitate pentru fiecare 10 lei (aceeasi regula ca view-ul PuncteFidelitate).</summary>
+    /// <summary>1 loyalty point for every 10 RON (the same rule as the LoyaltyPoints view).</summary>
     public int LoyaltyPoints => Status == OrderStatus.Cancelled ? 0 : (int)Math.Floor(Total / 10);
 
     public bool IsFinal => Status is OrderStatus.Delivered or OrderStatus.Cancelled;

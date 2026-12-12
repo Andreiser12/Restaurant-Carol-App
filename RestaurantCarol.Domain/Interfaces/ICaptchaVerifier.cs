@@ -1,18 +1,18 @@
 namespace RestaurantCarol.Domain.Interfaces;
 
 /// <summary>
-/// Verificarea CAPTCHA ("Nu sunt robot"). Browserul primeste un token dupa ce utilizatorul
-/// rezolva provocarea; serverul il trimite furnizorului (Google reCAPTCHA) ca sa afle daca e valid.
-/// Implementarea se afla in stratul Gateway.
+/// CAPTCHA check ("I'm not a robot"). The browser receives a token after the user
+/// solves the challenge; the server sends it to the provider (Google reCAPTCHA) to find out whether it is valid.
+/// The implementation is in the Gateway layer.
 /// </summary>
 public interface ICaptchaVerifier
 {
-    /// <summary>false daca verificarea CAPTCHA este dezactivata din configurare.</summary>
+    /// <summary>false if the CAPTCHA check is disabled in the configuration.</summary>
     bool IsEnabled { get; }
 
-    /// <summary>Cheia publica, folosita de pagina pentru a afisa widget-ul.</summary>
+    /// <summary>The public key, used by the page to show the widget.</summary>
     string SiteKey { get; }
 
-    /// <summary>true daca tokenul este valid (fiecare token poate fi folosit o singura data).</summary>
+    /// <summary>true if the token is valid (each token can be used only once).</summary>
     Task<bool> VerifyAsync(string? token, string? remoteIp);
 }

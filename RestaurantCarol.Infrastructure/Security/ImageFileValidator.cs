@@ -4,13 +4,13 @@ using RestaurantCarol.Shared.Validation;
 namespace RestaurantCarol.Infrastructure.Security;
 
 /// <summary>
-/// Verificarile unui fisier incarcat, inainte de a fi salvat pe server:
-///   1. nu este gol si are cel mult 12 MB;
-///   2. extensia este in lista alba (.jpg, .jpeg, .png, .webp);
-///   3. continutul chiar este o imagine de tipul anuntat de extensie: primii octeti
-///      ("semnatura" sau "magic bytes") trebuie sa corespunda formatului.
-///      Astfel un program (.exe) sau o pagina HTML redenumite "poza.png" sunt respinse,
-///      oricat de "corect" ar arata numele.
+/// The checks of an uploaded file, before it is saved on the server:
+///   1. it is not empty and has at most 12 MB;
+///   2. the extension is on the allow list (.jpg, .jpeg, .png, .webp);
+///   3. the content really is an image of the type announced by the extension: the first bytes
+///      (the "signature" or "magic bytes") must match the format.
+///      This way a program (.exe) or an HTML page renamed "photo.png" is rejected,
+///      however "correct" the name looks.
 /// </summary>
 public static class ImageFileValidator
 {
@@ -19,24 +19,24 @@ public static class ImageFileValidator
     private static readonly byte[] RiffSignature = "RIFF"u8.ToArray();
     private static readonly byte[] WebpSignature = "WEBP"u8.ToArray();
 
-    /// <summary>Cati octeti de la inceputul fisierului sunt necesari pentru verificarea semnaturii.</summary>
+    /// <summary>How many bytes from the start of the file are needed to check the signature.</summary>
     public const int HeaderLength = 12;
 
-    /// <summary>Arunca <see cref="ValidationBadRequestException"/> daca fisierul nu este acceptat.</summary>
-    /// <returns>Extensia normalizata (litere mici, ".jpeg" devine ".jpg").</returns>
+    /// <summary>Throws <see cref="ValidationBadRequestException"/> if the file is not accepted.</summary>
+    /// <returns>The normalized extension (lower case, ".jpeg" becomes ".jpg").</returns>
     public static string Validate(string fileName, long length, ReadOnlySpan<byte> header)
     {
         if (length <= 0)
-            throw new ValidationBadRequestException("Fisierul este gol.");
+            throw new ValidationBadRequestException("The file is empty.");
 
         if (length > FileUploadRules.MaxFileSizeBytes)
             throw new ValidationBadRequestException(
-                $"Fisierul are {length / (1024.0 * 1024.0):0.#} MB. Dimensiunea maxima permisa este {FileUploadRules.MaxFileSizeMegabytes} MB.");
+                $"The file has {length / (1024.0 * 1024.0):0.#} MB. The maximum allowed size is {FileUploadRules.MaxFileSizeMegabytes} MB.");
 
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
         if (!FileUploadRules.IsAllowedExtension(fileName))
             throw new ValidationBadRequestException(
-                $"Tipul de fisier \"{extension}\" nu este permis. Sunt acceptate doar: {string.Join(", ", FileUploadRules.AllowedExtensions)}.");
+                $"The file type \"{extension}\" is not allowed. Only these are accepted: {string.Join(", ", FileUploadRules.AllowedExtensions)}.");
 
         bool contentMatches = extension switch
         {
@@ -48,7 +48,7 @@ public static class ImageFileValidator
 
         if (!contentMatches)
             throw new ValidationBadRequestException(
-                $"Continutul fisierului nu este o imagine {extension} valida.");
+                $"The file content is not a valid {extension} image.");
 
         return extension == ".jpeg" ? ".jpg" : extension;
     }

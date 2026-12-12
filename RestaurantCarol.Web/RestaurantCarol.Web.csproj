@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <!--
-    Serverul care livreaza site-ul Blazor WebAssembly (RestaurantCarol.Client) catre browser.
-    Spre deosebire de serverul de dezvoltare implicit, acesta adauga antetele HTTP de securitate
-    si aplica regulile de acces din fisierul .htaccess.
+    The server that delivers the Blazor WebAssembly site (RestaurantCarol.Client) to the browser.
+    Unlike the default development server, it adds the HTTP security headers
+    and applies the access rules from the .htaccess file.
   -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
