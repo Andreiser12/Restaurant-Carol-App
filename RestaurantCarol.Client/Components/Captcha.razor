@@ -1,0 +1,76 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject IAuthHttpClient AuthClient
+
+@* Casuta reCAPTCHA "Nu sunt robot". Pagina primeste tokenul prin OnTokenChanged si il trimite la server. *@
+
+@if (config is { Enabled: true })
+{
+    <div class="captcha-box" @ref="container"></div>
+}
+@if (loadError is not null)
+{
+    <p class="carol-alert-danger" role="alert">@loadError</p>
+}
+
+@code {
+    /// <summary>Tokenul nou (sau null cand expira / trebuie bifat din nou).</summary>
+    [Parameter] public EventCallback<string?> OnTokenChanged { get; set; }
+
+    /// <summary>Tokenul trimis cand verificarea este dezactivata pe server (pagina il poate trimite oricum).</summary>
+    public const string DisabledToken = "captcha-dezactivat";
+
+    private CaptchaConfigDto? config;
+    private ElementReference container;
+    private DotNetObjectReference<Captcha>? self;
+    private int? widgetId;
+    private bool rendering;
+    private string? loadError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        config = await AuthClient.GetCaptchaConfigAsync();
+        if (config is null)
+            loadError = "Verificarea \"Nu sunt robot\" nu poate fi incarcata. Serverul nu raspunde.";
+        else if (!config.Enabled)
+            await OnTokenChanged.InvokeAsync(DisabledToken);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (config is not { Enabled: true } || widgetId is not null || rendering) return;
+
+        rendering = true;
+        try
+        {
+            self = DotNetObjectReference.Create(this);
+            widgetId = await JS.InvokeAsync<int>("carolCaptcha.render", container, config.SiteKey, self);
+        }
+        catch (JSException)
+        {
+            loadError = "Verificarea \"Nu sunt robot\" nu a putut fi incarcata. Verifica conexiunea la internet.";
+            StateHasChanged();
+        }
+        finally
+        {
+            rendering = false;
+        }
+    }
+
+    [JSInvokable]
+    public Task OnTokenReceived(string? token) => OnTokenChanged.InvokeAsync(token);
+
+    /// <summary>Goleste casuta, ca utilizatorul sa o bifeze din nou (dupa o incercare esuata).</summary>
+    public async Task ResetAsync()
+    {
+        if (config is not { Enabled: true } || widgetId is null) return;
+        await JS.InvokeVoidAsync("carolCaptcha.reset", widgetId);
+        await OnTokenChanged.InvokeAsync(null);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        self?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

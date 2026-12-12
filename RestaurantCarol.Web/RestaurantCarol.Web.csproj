@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    Serverul care livreaza site-ul Blazor WebAssembly (RestaurantCarol.Client) catre browser.
+    Spre deosebire de serverul de dezvoltare implicit, acesta adauga antetele HTTP de securitate
+    si aplica regulile de acces din fisierul .htaccess.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="8.0.31" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RestaurantCarol.Client\RestaurantCarol.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include=".htaccess" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

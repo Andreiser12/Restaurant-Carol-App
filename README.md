@@ -75,7 +75,8 @@ Back it up, then run `05_MigrareBazaExistenta.sql`, `06_PlataOnline.sql`, `02_Ti
 2. Create the database (see above).
 3. Update the connection string `RestaurantDB` in `RestaurantCarol.API/appsettings.json` (and `RestaurantCarol.WPF/App.config`) with your SQL Server instance name.
 4. The JWT signing key for development is in `RestaurantCarol.API/appsettings.Development.json`. For any other environment set `Jwt__Key` (at least 32 characters) as an environment variable or user secret; the API refuses to start without it.
-5. Set multiple startup projects in Visual Studio: `RestaurantCarol.API` and `RestaurantCarol.Client`, then press F5. The client expects the API at `http://localhost:5248/` (setting `ApiBaseUrl`).
+5. Set multiple startup projects in Visual Studio: `RestaurantCarol.API` (profile **https**) and `RestaurantCarol.Web`, then press F5. `RestaurantCarol.Web` serves the Blazor client at https://localhost:7284 with the security headers and `.htaccess` rules; the client expects the API at `https://localhost:7243/` (setting `ApiBaseUrl`). (`RestaurantCarol.Client` can still be started alone, but without the HTTP security headers.)
+6. Login and registration use Google reCAPTCHA v2. `appsettings.json` contains Google's official **test keys** (the box shows "for testing purposes only" and accepts every answer). For real keys create a *reCAPTCHA v2 → "I'm not a robot"* site at https://www.google.com/recaptcha/admin with the domain `localhost`, put the site key in `Recaptcha:SiteKey` and the secret key in user secrets: `dotnet user-secrets set "Recaptcha:SecretKey" "<secret>" --project RestaurantCarol.API`.
 
 ## Tests and CI
 
@@ -121,5 +122,13 @@ The workflow `.github/workflows/deploy-pages.yml` publishes the Blazor client to
 | **File size** | Dish images (chef/manager, *Gestionare meniu*) are limited to **12 MB**: checked in the browser, by the server before reading the request (`RequestSizeLimit`) and exactly on the file. | `Shared/Validation/FileUploadRules.cs`, `MenuController.UploadDishImage` |
 | **File extensions** | Only `.jpg`, `.jpeg`, `.png`, `.webp` are accepted (allow-list). The server also checks the file's binary signature, so an `.exe` renamed to `.png` is rejected. Uploaded files get a new random name and are served only from `/uploads`. | `Infrastructure/Security/ImageFileValidator.cs`, `API/Services/ImageUploadService.cs` |
 
-Rejected uploads and blocked CSRF attempts are also written to the activity log. The tests in `RestaurantCarol.Tests/SecurityTests.cs` cover these rules.
+| **Rate limiting** | Each client (IP address) may make at most **100 API requests per minute**. Further requests are blocked until the minute ends: `429 Too Many Requests` with a `Retry-After` header. Static files (dish images) are not counted. | `Infrastructure/Security/RateLimitingSetup.cs` |
+| **CAPTCHA** | Login and registration require the Google reCAPTCHA v2 "I'm not a robot" box. The token is verified by the API with Google (`siteverify`) before the password is checked, so bots cannot try passwords or create accounts in bulk. | `Components/Captcha.razor`, `wwwroot/js/recaptcha.js`, `Gateway/Captcha/RecaptchaVerifier.cs`, `AuthController` |
+| **Steganography** | An uploaded image is never stored as received: it is decoded to pixels and rebuilt (ImageSharp). This removes data appended after the end of the image, all metadata (EXIF, XMP, IPTC, text chunks) and messages hidden in the least significant bit of each colour (those bits are randomized: invisible, at most 1/255 difference). Images larger than 6000×6000 or that cannot be decoded are rejected. | `Infrastructure/Security/ImageSanitizer.cs`, `API/Services/ImageUploadService.cs` |
+| **Security headers** | `RestaurantCarol.Web` sends `Content-Security-Policy`, `Strict-Transport-Security`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and `Cross-Origin-Opener-Policy` on every response, and hides the `Server` header (check with the Security Headers Inspector extension on https://localhost:7284). The API sends its own strict set. | `Web/SiteSecurityHeadersMiddleware.cs`, `Infrastructure/Security/SecurityHeadersMiddleware.cs` |
+| **.htaccess** | `RestaurantCarol.Web/.htaccess` and `RestaurantCarol.API/.htaccess` contain Apache `mod_rewrite` rules, loaded at startup with `AddApacheModRewrite`: hidden files (`.git`, `.env`), source code, configuration, backups and logs return **403**; in `/uploads` only images can be read. | `Web/.htaccess`, `API/.htaccess` |
+
+Rejected uploads, cleaned images, failed CAPTCHAs, blocked CSRF attempts and rate-limited clients are also written to the activity log. The tests in `RestaurantCarol.Tests/SecurityTests.cs` and `HardeningTests.cs` cover these rules.
+
+GitHub Pages cannot send custom HTTP headers, so the online copy only has the CSP from `index.html`; the security headers are evaluated on the locally run `RestaurantCarol.Web`.
 

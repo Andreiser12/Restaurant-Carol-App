@@ -66,8 +66,10 @@
                 <ValidationMessage For="@(() => registerModel.Password)" class="text-danger small mt-1" />
             </div>
 
+            <Captcha @ref="captcha" OnTokenChanged="token => registerModel.CaptchaToken = token" />
+
             <div class="d-flex flex-column align-items-center mt-3">
-                <button type="submit" class="btn-carol-gold" disabled="@isLoading">
+                <button type="submit" class="btn-carol-gold" disabled="@(isLoading || string.IsNullOrEmpty(registerModel.CaptchaToken))">
                     @if (isLoading)
                     {
                         <span>Creating account...</span>
@@ -91,6 +93,7 @@
     private string? errorMessage;
     private string? successMessage;
     private bool isLoading;
+    private Captcha? captcha;
 
     private async Task HandleRegister()
     {
@@ -111,6 +114,8 @@
             else
             {
                 errorMessage = response.Message ?? "Failed to create account.";
+                // tokenul reCAPTCHA a fost deja folosit: casuta trebuie bifata din nou
+                if (captcha is not null) await captcha.ResetAsync();
             }
         }
         catch (Exception ex)

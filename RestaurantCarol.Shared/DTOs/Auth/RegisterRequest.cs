@@ -32,4 +32,8 @@ public class RegisterRequest
     [Required(ErrorMessage = "Password is required.")]
     [StringLength(72, MinimumLength = 8, ErrorMessage = "Password must have between 8 and 72 characters.")]
     public string Password { get; set; } = string.Empty;
+
+    /// <summary>Tokenul primit de la widget-ul reCAPTCHA ("Nu sunt robot"), verificat pe server.</summary>
+    [StringLength(4000)]
+    public string? CaptchaToken { get; set; }
 }

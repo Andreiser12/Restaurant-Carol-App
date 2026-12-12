@@ -43,8 +43,10 @@
                 <ValidationMessage For="@(() => loginModel.Password)" class="text-danger small mt-1" />
             </div>
 
+            <Captcha @ref="captcha" OnTokenChanged="token => loginModel.CaptchaToken = token" />
+
             <div class="d-flex flex-column align-items-center mt-3">
-                <button type="submit" class="btn-carol-gold" disabled="@isLoading">
+                <button type="submit" class="btn-carol-gold" disabled="@(isLoading || string.IsNullOrEmpty(loginModel.CaptchaToken))">
                     @if (isLoading)
                     {
                         <span>Signing in...</span>
@@ -67,6 +69,7 @@
     private LoginRequest loginModel = new();
     private string? errorMessage;
     private bool isLoading;
+    private Captcha? captcha;
 
     private async Task HandleLogin()
     {
@@ -100,6 +103,8 @@
             else
             {
                 errorMessage = response.Message ?? "Invalid email or password.";
+                // tokenul reCAPTCHA a fost deja folosit: casuta trebuie bifata din nou
+                if (captcha is not null) await captcha.ResetAsync();
             }
         }
         catch (Exception ex)

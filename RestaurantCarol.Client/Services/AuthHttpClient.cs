@@ -94,6 +94,18 @@ public class AuthHttpClient : IAuthHttpClient
         }
     }
 
+    public async Task<CaptchaConfigDto?> GetCaptchaConfigAsync()
+    {
+        try
+        {
+            return await _httpClient.GetFromJsonAsync<CaptchaConfigDto>("api/auth/captcha");
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public async Task LogoutAsync()
     {
         await _authStateProvider.MarkUserAsLoggedOut();

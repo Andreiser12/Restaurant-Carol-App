@@ -34,6 +34,10 @@ public class SecurityHeadersMiddleware
         if (!context.Request.Path.StartsWithSegments("/swagger"))
             headers["Content-Security-Policy"] = ApiPolicy;
 
+        // HSTS: browserul va folosi doar HTTPS pentru API (are sens doar pe o conexiune HTTPS).
+        if (context.Request.IsHttps)
+            headers["Strict-Transport-Security"] = "max-age=31536000";
+
         return _next(context);
     }
 }

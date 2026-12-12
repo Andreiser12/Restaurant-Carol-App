@@ -1,9 +1,11 @@
 using System.Text;
+using Microsoft.AspNetCore.Rewrite;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using RestaurantCarol.API.Services;
 using RestaurantCarol.Domain.Interfaces;
+using RestaurantCarol.Gateway.Captcha;
 using RestaurantCarol.Gateway.Payment;
 using RestaurantCarol.Gateway.Repositories;
 using RestaurantCarol.Infrastructure;
@@ -16,6 +18,9 @@ using Serilog.Events;
 using Serilog.Filters;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Fara antetul "Server: Kestrel": nu spunem unui atacator ce tehnologie folosim.
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
 // ---------------------------------------------------------------------------
 // Logging (Serilog): pe langa consola, scriem in fisiere text, cate unul pe zi:
@@ -95,6 +100,8 @@ builder.Services.AddScoped<IMenuRepository, MenuRepository>();
 builder.Services.AddScoped<IAddressRepository, AddressRepository>();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
+// HttpClient gestionat de framework (refolosirea conexiunilor), cu limita de timp pentru apelul la Google.
+builder.Services.AddHttpClient<ICaptchaVerifier, RecaptchaVerifier>(client => client.Timeout = TimeSpan.FromSeconds(10));
 
 // 3. Infrastructure: token JWT, hash parole
 builder.Services.AddInfrastructureServices();
@@ -159,6 +166,9 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
+// Limitarea cererilor: maxim 100 de cereri pe minut pentru fiecare client (vezi RateLimitingSetup).
+builder.Services.AddApiRateLimiting();
+
 var app = builder.Build();
 
 // ---------------------------------------------------------------------------
@@ -170,6 +180,13 @@ app.UseMiddleware<ExceptionHandlingMiddleware>();
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts(); // browserul va folosi doar HTTPS pentru API
+}
+
+// Regulile de acces din .htaccess (format Apache mod_rewrite): fisiere ascunse, jurnale,
+// configurari si orice fisier din /uploads care nu e imagine -> 403.
+using (var htaccess = File.OpenText(Path.Combine(app.Environment.ContentRootPath, ".htaccess")))
+{
+    app.UseRewriter(new RewriteOptions().AddApacheModRewrite(htaccess));
 }
 
 // Imaginile incarcate (wwwroot/uploads) sunt servite ca fisiere statice, la adresa /uploads/...
@@ -192,6 +209,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("AllowBlazorClient");
+app.UseRateLimiter(); // dupa CORS: si raspunsul 429 primeste antetele CORS, deci site-ul poate citi mesajul
 app.UseMiddleware<CsrfProtectionMiddleware>(); // blocheaza cererile de modificare venite de pe alte site-uri
 
 app.UseAuthentication(); // cine esti? (citeste si verifica tokenul)

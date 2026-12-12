@@ -1,5 +1,5 @@
 # Integrare continua: la fiecare push si pull request pe main se compileaza
-# aplicatia web (API + client Blazor) si se ruleaza testele unitare.
+# aplicatia web (API + client Blazor + serverul site-ului) si se ruleaza testele unitare.
 # Proiectul WPF nu este inclus: el se poate compila doar pe Windows.
 name: CI
 
@@ -27,6 +27,7 @@ jobs:
         run: |
           dotnet restore RestaurantCarol.API/RestaurantCarol.API.csproj
           dotnet restore RestaurantCarol.Client/RestaurantCarol.Client.csproj
+          dotnet restore RestaurantCarol.Web/RestaurantCarol.Web.csproj
           dotnet restore RestaurantCarol.Tests/RestaurantCarol.Tests.csproj
 
       - name: Build API
@@ -34,6 +35,9 @@ jobs:
 
       - name: Build client Blazor
         run: dotnet build RestaurantCarol.Client/RestaurantCarol.Client.csproj -c Release --no-restore
+
+      - name: Build server site (antete de securitate + .htaccess)
+        run: dotnet build RestaurantCarol.Web/RestaurantCarol.Web.csproj -c Release --no-restore
 
       - name: Teste unitare
         run: dotnet test RestaurantCarol.Tests/RestaurantCarol.Tests.csproj -c Release --no-restore --logger "trx;LogFileName=rezultate-teste.trx" --results-directory TestResults

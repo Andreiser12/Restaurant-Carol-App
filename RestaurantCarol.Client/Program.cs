@@ -9,7 +9,8 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-var apiBaseUrl = builder.Configuration["ApiBaseUrl"] ?? "http://localhost:5248/";
+// API-ul pe HTTPS: site-ul trimite antetul HSTS, deci browserul foloseste doar HTTPS pe localhost.
+var apiBaseUrl = builder.Configuration["ApiBaseUrl"] ?? "https://localhost:7243/";
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(apiBaseUrl) });
 
 builder.Services.AddAuthorizationCore();

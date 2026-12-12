@@ -1344,3 +1344,15 @@ button.btn-gold-action:disabled { opacity: 0.6; cursor: not-allowed; }
     border-radius: 6px;
     border: 1px solid rgba(210, 175, 109, 0.5);
 }
+
+/* ---------- reCAPTCHA ("Nu sunt robot") ---------- */
+.captcha-box {
+    display: flex;
+    justify-content: center;
+    min-height: 78px;   /* inaltimea casutei Google: formularul nu "sare" cand apare */
+    margin: 6px 0 4px 0;
+}
+
+@media (max-width: 360px) {
+    .captcha-box { transform: scale(0.88); transform-origin: center; }
+}

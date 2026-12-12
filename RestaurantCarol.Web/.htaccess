@@ -1,0 +1,21 @@
+# =====================================================================
+# Reguli de acces pentru site (format Apache mod_rewrite).
+#
+# RestaurantCarol.Web citeste acest fisier la pornire si aplica regulile prin
+# middleware-ul ASP.NET Core Rewrite (AddApacheModRewrite). Pe un server Apache
+# acelasi fisier ar fi folosit direct, fara nicio modificare.
+#
+# [F]  = Forbidden: raspuns 403, fisierul nu este trimis
+# [NC] = No Case: literele mari si mici sunt tratate la fel
+# [.] = un punct (\. nu se foloseste: parserul ASP.NET elimina backslash-ul)
+# =====================================================================
+RewriteEngine On
+
+# 1. Fisiere si foldere ascunse (.git, .env, .vs, .htaccess insusi)
+RewriteRule (^|/)[.] - [F]
+
+# 2. Cod sursa, fisiere de configurare, baze de date, copii de siguranta si jurnale
+RewriteRule [.](cs|csproj|sln|razor|config|sql|mdf|ldf|bak|old|orig|tmp|swp|log|ini|env)$ - [F,NC]
+
+# 3. Date de test ramase din sablonul Blazor: nu sunt folosite de site
+RewriteRule ^/?sample-data(/|$) - [F,NC]

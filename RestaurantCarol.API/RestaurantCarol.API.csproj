@@ -17,6 +17,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include=".htaccess" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\RestaurantCarol.Shared\RestaurantCarol.Shared.csproj" />
     <ProjectReference Include="..\RestaurantCarol.Domain\RestaurantCarol.Domain.csproj" />
     <ProjectReference Include="..\RestaurantCarol.Persistence\RestaurantCarol.Persistence.csproj" />
