@@ -137,6 +137,15 @@ html, body {
     to { opacity: 1; transform: translateY(0); }
 }
 
+/* ---------- The inside of the restaurant: background of the menu, My addresses and My orders ---------- */
+.carol-interior-page {
+    min-height: 100vh;
+    background-image: linear-gradient(rgba(30, 28, 29, 0.70), rgba(30, 28, 29, 0.70)), url('../images/interior_background.jpg');
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+}
+
 /* ---------- Menu: header bar ---------- */
 .carol-menu-header {
     padding: 12px 24px;

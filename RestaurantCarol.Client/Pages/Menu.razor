@@ -10,156 +10,159 @@
 <PageTitle>Restaurant Carol - Menu</PageTitle>
 
 @* 1. TOP HEADER BAR: loyalty points, welcome text, and the panels of the guest / customer / staff *@
-<MudPaper Elevation="6" Square="true" Class="carol-menu-header">
-    <MudGrid Spacing="2" Class="align-center">
-        <MudItem xs="12" md="3">
-            @if (currentUser?.Role == UserRole.Customer)
+@* The menu has its own background: the inside of the restaurant (the other pages show the outside). *@
+<MudElement HtmlTag="div" Class="carol-interior-page">
+    <MudPaper Elevation="6" Square="true" Class="carol-menu-header">
+        <MudGrid Spacing="2" Class="align-center">
+            <MudItem xs="12" md="3">
+                @if (currentUser?.Role == UserRole.Customer)
+                {
+                    <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Stars">
+                        @currentUser.LoyaltyPoints Points
+                    </MudChip>
+                }
+            </MudItem>
+            <MudItem xs="12" md="3">
+                <MudText Typo="Typo.h5" HtmlTag="h1" Color="Color.Primary" Align="Align.Center">Welcome to Carol!</MudText>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudStack Row="true" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="2">
+                    @if (currentUser == null)
+                    {
+                        <MudButton Href="login" Variant="Variant.Filled" Color="Color.Primary">Log in</MudButton>
+                        <MudButton Href="register" Variant="Variant.Outlined" Color="Color.Primary">Register</MudButton>
+                        <MudChip T="string" Href="./" Icon="@Icons.Material.Filled.Person" Variant="Variant.Text">Guest</MudChip>
+                    }
+                    else if (currentUser.Role != UserRole.Customer)
+                    {
+                        @* Staff (chef, delivery driver, manager) do not order: the API would answer 403 *@
+                        <HeaderPanel Title="STAFF PANEL" Subtitle="Workspace" Href="dashboard" Icon="@Icons.Material.Filled.Work" />
+                        <MudChip T="string" Icon="@Icons.Material.Filled.Logout" OnClick="HandleLogout" Variant="Variant.Text"
+                                 title="Log out">@currentUser.FirstName</MudChip>
+                    }
+                    else
+                    {
+                        <HeaderPanel Title="CART" Subtitle="@($"{Cart.TotalCount} item(s)")" Highlight="@($"{Cart.TotalPrice:0.00} RON")"
+                                     Icon="@Icons.Material.Filled.ShoppingCart" OnClick="() => showCartModal = true" />
+                        <HeaderPanel Title="ADDRESS" Subtitle="@ShortAddress" Href="addresses" Icon="@Icons.Material.Filled.Home"
+                                     Tooltip="@(defaultAddress ?? "Add a delivery address")" />
+                        <HeaderPanel Title="ORDER STATUS" Href="orders" Icon="@Icons.Material.Filled.Receipt"
+                                     Subtitle="@(activeOrder is null ? "No active orders" : $"{activeOrder.Code}: {activeOrder.Status.ToDisplayText()}")" />
+                        <MudChip T="string" Icon="@Icons.Material.Filled.Logout" OnClick="HandleLogout" Variant="Variant.Text"
+                                 title="Log out">@currentUser.FirstName</MudChip>
+                    }
+                </MudStack>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* 2. MAIN CONTENT AREA *@
+    <MudContainer MaxWidth="MaxWidth.Large" Class="carol-menu-content py-6">
+        @if (isLoading)
+        {
+            <MudStack AlignItems="AlignItems.Center" Class="py-16">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+                <MudText Typo="Typo.h6" Color="Color.Primary">Loading the menu...</MudText>
+            </MudStack>
+        }
+        else if (currentView == MenuViewType.Hub)
+        {
+            @* VIEW A: HUB (search + the three big circles) *@
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="4" Class="mb-4">
+                <MudImage Src="images/carol_logo.png" Alt="Logo" Class="carol-brand-logo d-none d-md-flex" />
+                <MudStack Spacing="2" Class="carol-search-box">
+                    <MudTextField @bind-Value="searchText" Placeholder="Search dishes..." Variant="Variant.Outlined"
+                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true" DebounceInterval="300" OnDebounceIntervalElapsed="ApplyFilters"
+                                  aria-label="Search dishes" />
+                    <MudStack Row="true" Spacing="2" Justify="Justify.Center">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FilterList"
+                                   OnClick="() => showAllergensPanel = !showAllergensPanel">
+                            @(showAllergensPanel ? "Hide allergens" : "Filter by allergens")
+                        </MudButton>
+                        @if (IsFiltering)
+                        {
+                            <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Close"
+                                       OnClick="ClearFilters">Stop searching</MudButton>
+                        }
+                    </MudStack>
+                </MudStack>
+                <MudImage Src="images/carol_logo.png" Alt="" Class="carol-brand-logo d-none d-md-flex" />
+            </MudStack>
+
+            @* Row 1: expandable allergens panel *@
+            <MudCollapse Expanded="showAllergensPanel">
+                <MudPaper Elevation="2" Class="pa-4 mb-4">
+                    <MudText Typo="Typo.subtitle2" Color="Color.Primary" GutterBottom="true">Tick the allergens you want to AVOID:</MudText>
+                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
+                        @foreach (var allergen in allAllergens)
+                        {
+                            var isExcluded = selectedAllergenIds.Contains(allergen.Id);
+                            <MudChip T="int" Value="allergen.Id" OnClick="() => ToggleAllergen(allergen.Id)"
+                                     Color="@(isExcluded ? Color.Error : Color.Default)" Variant="@(isExcluded ? Variant.Filled : Variant.Outlined)"
+                                     Icon="@(isExcluded ? Icons.Material.Filled.Block : Icons.Material.Outlined.Circle)">@allergen.Name</MudChip>
+                        }
+                    </MudStack>
+                </MudPaper>
+            </MudCollapse>
+
+            @if (IsFiltering)
             {
-                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Stars">
-                    @currentUser.LoyaltyPoints Points
-                </MudChip>
+                @* While searching, the dishes are shown directly *@
+                <MudText Typo="Typo.h5" HtmlTag="h2" Align="Align.Center" Class="my-4">Search results (@displayedDishes.Count)</MudText>
+                <DishGrid Dishes="displayedDishes" OnSelect="OpenDishDetails" />
             }
-        </MudItem>
-        <MudItem xs="12" md="3">
-            <MudText Typo="Typo.h5" HtmlTag="h1" Color="Color.Primary" Align="Align.Center">Welcome to Carol!</MudText>
-        </MudItem>
-        <MudItem xs="12" md="6">
-            <MudStack Row="true" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="2">
-                @if (currentUser == null)
-                {
-                    <MudButton Href="login" Variant="Variant.Filled" Color="Color.Primary">Log in</MudButton>
-                    <MudButton Href="register" Variant="Variant.Outlined" Color="Color.Primary">Register</MudButton>
-                    <MudChip T="string" Href="./" Icon="@Icons.Material.Filled.Person" Variant="Variant.Text">Guest</MudChip>
-                }
-                else if (currentUser.Role != UserRole.Customer)
-                {
-                    @* Staff (chef, delivery driver, manager) do not order: the API would answer 403 *@
-                    <HeaderPanel Title="STAFF PANEL" Subtitle="Workspace" Href="dashboard" Icon="@Icons.Material.Filled.Work" />
-                    <MudChip T="string" Icon="@Icons.Material.Filled.Logout" OnClick="HandleLogout" Variant="Variant.Text"
-                             title="Log out">@currentUser.FirstName</MudChip>
-                }
-                else
-                {
-                    <HeaderPanel Title="CART" Subtitle="@($"{Cart.TotalCount} item(s)")" Highlight="@($"{Cart.TotalPrice:0.00} RON")"
-                                 Icon="@Icons.Material.Filled.ShoppingCart" OnClick="() => showCartModal = true" />
-                    <HeaderPanel Title="ADDRESS" Subtitle="@ShortAddress" Href="addresses" Icon="@Icons.Material.Filled.Home"
-                                 Tooltip="@(defaultAddress ?? "Add a delivery address")" />
-                    <HeaderPanel Title="ORDER STATUS" Href="orders" Icon="@Icons.Material.Filled.Receipt"
-                                 Subtitle="@(activeOrder is null ? "No active orders" : $"{activeOrder.Code}: {activeOrder.Status.ToDisplayText()}")" />
-                    <MudChip T="string" Icon="@Icons.Material.Filled.Logout" OnClick="HandleLogout" Variant="Variant.Text"
-                             title="Log out">@currentUser.FirstName</MudChip>
-                }
-            </MudStack>
-        </MudItem>
-    </MudGrid>
-</MudPaper>
-
-@* 2. MAIN CONTENT AREA *@
-<MudContainer MaxWidth="MaxWidth.Large" Class="carol-menu-content py-6">
-    @if (isLoading)
-    {
-        <MudStack AlignItems="AlignItems.Center" Class="py-16">
-            <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
-            <MudText Typo="Typo.h6" Color="Color.Primary">Loading the menu...</MudText>
-        </MudStack>
-    }
-    else if (currentView == MenuViewType.Hub)
-    {
-        @* VIEW A: HUB (search + the three big circles) *@
-        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="4" Class="mb-4">
-            <MudImage Src="images/carol_logo.png" Alt="Logo" Class="carol-brand-logo d-none d-md-flex" />
-            <MudStack Spacing="2" Class="carol-search-box">
-                <MudTextField @bind-Value="searchText" Placeholder="Search dishes..." Variant="Variant.Outlined"
-                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                              Immediate="true" DebounceInterval="300" OnDebounceIntervalElapsed="ApplyFilters"
-                              aria-label="Search dishes" />
-                <MudStack Row="true" Spacing="2" Justify="Justify.Center">
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FilterList"
-                               OnClick="() => showAllergensPanel = !showAllergensPanel">
-                        @(showAllergensPanel ? "Hide allergens" : "Filter by allergens")
-                    </MudButton>
-                    @if (IsFiltering)
-                    {
-                        <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Close"
-                                   OnClick="ClearFilters">Stop searching</MudButton>
-                    }
-                </MudStack>
-            </MudStack>
-            <MudImage Src="images/carol_logo.png" Alt="" Class="carol-brand-logo d-none d-md-flex" />
-        </MudStack>
-
-        @* Row 1: expandable allergens panel *@
-        <MudCollapse Expanded="showAllergensPanel">
-            <MudPaper Elevation="2" Class="pa-4 mb-4">
-                <MudText Typo="Typo.subtitle2" Color="Color.Primary" GutterBottom="true">Tick the allergens you want to AVOID:</MudText>
-                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
-                    @foreach (var allergen in allAllergens)
-                    {
-                        var isExcluded = selectedAllergenIds.Contains(allergen.Id);
-                        <MudChip T="int" Value="allergen.Id" OnClick="() => ToggleAllergen(allergen.Id)"
-                                 Color="@(isExcluded ? Color.Error : Color.Default)" Variant="@(isExcluded ? Variant.Filled : Variant.Outlined)"
-                                 Icon="@(isExcluded ? Icons.Material.Filled.Block : Icons.Material.Outlined.Circle)">@allergen.Name</MudChip>
-                    }
-                </MudStack>
-            </MudPaper>
-        </MudCollapse>
-
-        @if (IsFiltering)
-        {
-            @* While searching, the dishes are shown directly *@
-            <MudText Typo="Typo.h5" HtmlTag="h2" Align="Align.Center" Class="my-4">Search results (@displayedDishes.Count)</MudText>
-            <DishGrid Dishes="displayedDishes" OnSelect="OpenDishDetails" />
+            else
+            {
+                @* Row 2: the 3 big category circles *@
+                <MudGrid Justify="Justify.Center" Class="mt-6">
+                    <MudItem xs="12" sm="4"><CircleTile Title="Most popular" ImageUrl="images/category-popular.png" OnClick="NavigateToPopularDishes" /></MudItem>
+                    <MudItem xs="12" sm="4"><CircleTile Title="Food" ImageUrl="images/category-food.png" OnClick='() => NavigateToSubcategories(CategoryType.Food, "Food")' /></MudItem>
+                    <MudItem xs="12" sm="4"><CircleTile Title="Drinks" ImageUrl="images/category-drinks.png" OnClick='() => NavigateToSubcategories(CategoryType.Drinks, "Drinks")' /></MudItem>
+                </MudGrid>
+            }
         }
         else
         {
-            @* Row 2: the 3 big category circles *@
-            <MudGrid Justify="Justify.Center" Class="mt-6">
-                <MudItem xs="12" sm="4"><CircleTile Title="Most popular" ImageUrl="images/category-popular.png" OnClick="NavigateToPopularDishes" /></MudItem>
-                <MudItem xs="12" sm="4"><CircleTile Title="Food" ImageUrl="images/category-food.png" OnClick='() => NavigateToSubcategories(CategoryType.Food, "Food")' /></MudItem>
-                <MudItem xs="12" sm="4"><CircleTile Title="Drinks" ImageUrl="images/category-drinks.png" OnClick='() => NavigateToSubcategories(CategoryType.Drinks, "Drinks")' /></MudItem>
-            </MudGrid>
-        }
-    }
-    else
-    {
-        @* VIEW B: SUBCATEGORIES and VIEW C: DISHES LIST share the same title row with a back button *@
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="mb-4">
-            <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Color="Color.Primary" Variant="Variant.Outlined"
-                           Size="Size.Large" aria-label="Back" OnClick="HandleBackClick" />
-            <MudSpacer />
-            <MudStack AlignItems="AlignItems.Center" Spacing="1">
-                <MudAvatar Size="Size.Large">
-                    <MudImage Src="@SectionImage" Alt="" />
-                </MudAvatar>
-                <MudText Typo="Typo.h4" HtmlTag="h2" Color="Color.Primary">@currentSectionTitle</MudText>
+            @* VIEW B: SUBCATEGORIES and VIEW C: DISHES LIST share the same title row with a back button *@
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="mb-4">
+                <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Color="Color.Primary" Variant="Variant.Outlined"
+                               Size="Size.Large" aria-label="Back" OnClick="HandleBackClick" />
+                <MudSpacer />
+                <MudStack AlignItems="AlignItems.Center" Spacing="1">
+                    <MudAvatar Size="Size.Large">
+                        <MudImage Src="@SectionImage" Alt="" />
+                    </MudAvatar>
+                    <MudText Typo="Typo.h4" HtmlTag="h2" Color="Color.Primary">@currentSectionTitle</MudText>
+                </MudStack>
+                <MudSpacer />
+                <MudElement HtmlTag="span" Class="carol-back-placeholder" />
             </MudStack>
-            <MudSpacer />
-            <MudElement HtmlTag="span" Class="carol-back-placeholder" />
-        </MudStack>
 
-        @if (currentView == MenuViewType.Categories)
-        {
-            <MudGrid Justify="Justify.Center">
-                @foreach (var cat in displayedCategories)
-                {
-                    <MudItem xs="12" sm="6" md="4" @key="cat.Id">
-                        <CircleTile Title="@cat.Name" ImageUrl="images/carol_logo.png" OnClick="() => NavigateToDishesByCategory(cat)" />
-                    </MudItem>
-                }
-            </MudGrid>
+            @if (currentView == MenuViewType.Categories)
+            {
+                <MudGrid Justify="Justify.Center">
+                    @foreach (var cat in displayedCategories)
+                    {
+                        <MudItem xs="12" sm="6" md="4" @key="cat.Id">
+                            <CircleTile Title="@cat.Name" ImageUrl="images/carol_logo.png" OnClick="() => NavigateToDishesByCategory(cat)" />
+                        </MudItem>
+                    }
+                </MudGrid>
+            }
+            else if (displayedDishes.Count == 0)
+            {
+                <MudText Typo="Typo.h6" Color="Color.Primary" Align="Align.Center" Class="my-10">
+                    There are no dishes available in this category.
+                </MudText>
+            }
+            else
+            {
+                <DishGrid Dishes="displayedDishes" OnSelect="OpenDishDetails" />
+            }
         }
-        else if (displayedDishes.Count == 0)
-        {
-            <MudText Typo="Typo.h6" Color="Color.Primary" Align="Align.Center" Class="my-10">
-                There are no dishes available in this category.
-            </MudText>
-        }
-        else
-        {
-            <DishGrid Dishes="displayedDishes" OnSelect="OpenDishDetails" />
-        }
-    }
-</MudContainer>
+    </MudContainer>
+</MudElement>
 
 @* 3. DISH DETAIL DIALOG *@
 <MudDialog @bind-Visible="ShowDishDialog" Options="DishDialogOptions">

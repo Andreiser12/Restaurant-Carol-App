@@ -1,8 +1,9 @@
 using RestaurantCarol.Shared.DTOs.Auth;
 
-namespace RestaurantCarol.API.Services;
+namespace RestaurantCarol.Application.Contexts;
 
-public interface IAuthService
+/// <summary>Login, registration and the current user (an interface, so the controller can be tested with a fake).</summary>
+public interface IAuthContext
 {
     Task<AuthResponse> LoginAsync(LoginRequest request);
     Task<AuthResponse> RegisterAsync(RegisterRequest request);

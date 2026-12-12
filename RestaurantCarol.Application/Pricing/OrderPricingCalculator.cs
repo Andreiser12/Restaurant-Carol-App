@@ -1,6 +1,7 @@
+using RestaurantCarol.Application.Settings;
 using RestaurantCarol.Shared.DTOs.Orders;
 
-namespace RestaurantCarol.API.Services;
+namespace RestaurantCarol.Application.Pricing;
 
 /// <summary>
 /// Computes the costs of an order. It is a "pure" class: it does not access the database

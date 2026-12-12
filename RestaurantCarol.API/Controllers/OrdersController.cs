@@ -2,9 +2,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestaurantCarol.API.Authorization;
 using RestaurantCarol.API.Extensions;
-using RestaurantCarol.API.Mapping;
-using RestaurantCarol.API.Services;
+using RestaurantCarol.Application.Contexts;
+using RestaurantCarol.Application.Mapping;
 using RestaurantCarol.Shared.DTOs.Orders;
+using RestaurantCarol.Infrastructure.ResponseHandling;
 
 namespace RestaurantCarol.API.Controllers;
 
@@ -13,60 +14,60 @@ namespace RestaurantCarol.API.Controllers;
 [Authorize] // every action requires a logged-in user; each one then restricts the roles
 public class OrdersController : ControllerBase
 {
-    private readonly OrderService _orderService;
+    private readonly OrderContext _orderContext;
 
-    public OrdersController(OrderService orderService)
+    public OrdersController(OrderContext orderContext)
     {
-        _orderService = orderService;
+        _orderContext = orderContext;
     }
 
     // ---------------------------------------------------------------- client
 
     [HttpPost("quote")]
     [Authorize(Roles = Roles.Customer)]
-    public async Task<ActionResult<OrderQuoteDto>> Quote([FromBody] List<OrderItemRequest> items) =>
-        Ok(await _orderService.QuoteAsync(User.GetUserId(), items));
+    public async Task<ActionResult<Envelope<OrderQuoteDto>>> Quote([FromBody] List<OrderItemRequest> items) =>
+        this.OkEnvelope(await _orderContext.QuoteAsync(User.GetUserId(), items));
 
     [HttpPost]
     [Authorize(Roles = Roles.Customer)]
-    public async Task<ActionResult<OrderDto>> Place([FromBody] PlaceOrderRequest request)
+    public async Task<ActionResult<Envelope<OrderDto>>> Place([FromBody] PlaceOrderRequest request)
     {
-        var order = await _orderService.PlaceOrderAsync(User.GetUserId(), request);
-        return CreatedAtAction(nameof(GetMine), null, order);
+        var order = await _orderContext.PlaceOrderAsync(User.GetUserId(), request);
+        return CreatedAtAction(nameof(GetMine), null, Envelope.Ok(order));
     }
 
     [HttpGet("mine")]
     [Authorize(Roles = Roles.Customer)]
-    public async Task<ActionResult<List<OrderDto>>> GetMine() =>
-        Ok(await _orderService.GetCustomerOrdersAsync(User.GetUserId()));
+    public async Task<ActionResult<Envelope<List<OrderDto>>>> GetMine() =>
+        this.OkEnvelope(await _orderContext.GetCustomerOrdersAsync(User.GetUserId()));
 
     [HttpPost("{id:int}/cancel")]
     [Authorize(Roles = Roles.Customer)]
-    public async Task<ActionResult<OrderDto>> Cancel(int id) =>
-        Ok(await _orderService.CancelByCustomerAsync(User.GetUserId(), id));
+    public async Task<ActionResult<Envelope<OrderDto>>> Cancel(int id) =>
+        this.OkEnvelope(await _orderContext.CancelByCustomerAsync(User.GetUserId(), id));
 
     // ---------------------------------------------------------------- kitchen (chef, manager)
 
     [HttpGet]
     [Authorize(Roles = Roles.Kitchen)]
-    public async Task<ActionResult<List<OrderDto>>> GetAll([FromQuery] bool activeOnly = true) =>
-        Ok(await _orderService.GetAllAsync(activeOnly));
+    public async Task<ActionResult<Envelope<List<OrderDto>>>> GetAll([FromQuery] bool activeOnly = true) =>
+        this.OkEnvelope(await _orderContext.GetAllAsync(activeOnly));
 
     [HttpPut("{id:int}/status")]
     [Authorize(Roles = Roles.Kitchen)]
-    public async Task<ActionResult<OrderDto>> ChangeStatus(int id, [FromBody] UpdateOrderStatusRequest request) =>
-        Ok(await _orderService.ChangeStatusByStaffAsync(
+    public async Task<ActionResult<Envelope<OrderDto>>> ChangeStatus(int id, [FromBody] UpdateOrderStatusRequest request) =>
+        this.OkEnvelope(await _orderContext.ChangeStatusByStaffAsync(
             id, DtoMapper.ToDomain(request.Status), isManager: User.IsInRole(Roles.Manager)));
 
     // ---------------------------------------------------------------- delivery (delivery driver, manager)
 
     [HttpGet("delivery")]
     [Authorize(Roles = Roles.Delivery)]
-    public async Task<ActionResult<List<OrderDto>>> GetForDelivery() =>
-        Ok(await _orderService.GetOutForDeliveryAsync());
+    public async Task<ActionResult<Envelope<List<OrderDto>>>> GetForDelivery() =>
+        this.OkEnvelope(await _orderContext.GetOutForDeliveryAsync());
 
     [HttpPost("{id:int}/deliver")]
     [Authorize(Roles = Roles.Delivery)]
-    public async Task<ActionResult<OrderDto>> ConfirmDelivery(int id) =>
-        Ok(await _orderService.ConfirmDeliveryAsync(id));
+    public async Task<ActionResult<Envelope<OrderDto>>> ConfirmDelivery(int id) =>
+        this.OkEnvelope(await _orderContext.ConfirmDeliveryAsync(id));
 }

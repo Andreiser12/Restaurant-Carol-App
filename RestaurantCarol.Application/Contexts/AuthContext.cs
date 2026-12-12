@@ -1,20 +1,22 @@
-using RestaurantCarol.API.Mapping;
+using Microsoft.Extensions.Logging;
+using RestaurantCarol.Application.Mapping;
 using RestaurantCarol.Domain.Entities;
 using RestaurantCarol.Domain.Enums;
 using RestaurantCarol.Domain.Interfaces;
-using RestaurantCarol.Infrastructure.Logging;
+using RestaurantCarol.Application.Logging;
 using RestaurantCarol.Shared.DTOs.Auth;
 
-namespace RestaurantCarol.API.Services;
+namespace RestaurantCarol.Application.Contexts;
 
-public class AuthService : IAuthService
+/// <summary>Application layer: login and registration rules (password check, token, activity log).</summary>
+public class AuthContext : IAuthContext
 {
     private readonly IUserRepository _userRepository;
     private readonly ITokenService _tokenService;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ILogger _activityLog;
 
-    public AuthService(IUserRepository userRepository, ITokenService tokenService, IPasswordHasher passwordHasher,
+    public AuthContext(IUserRepository userRepository, ITokenService tokenService, IPasswordHasher passwordHasher,
         ILoggerFactory loggerFactory)
     {
         _userRepository = userRepository;

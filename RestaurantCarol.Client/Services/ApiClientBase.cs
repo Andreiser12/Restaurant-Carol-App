@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using Microsoft.AspNetCore.Components.Authorization;
 using RestaurantCarol.Client.Auth;
 
@@ -8,8 +7,8 @@ namespace RestaurantCarol.Client.Services;
 
 /// <summary>
 /// The (abstract) base class for the HTTP clients that need authentication.
-/// It holds the common logic only once: sending the request, reading the JSON
-/// and turning the errors (401, 403, 400, 404, 500, server down) into messages.
+/// It holds the common logic only once: sending the request, taking the data out of the
+/// API's Envelope and turning the errors (401, 403, 400, 404, 500, server down) into messages.
 /// The derived classes (OrderHttpClient, AddressHttpClient, DishAdminHttpClient)
 /// only write the URL and the response type.
 /// </summary>
@@ -61,18 +60,15 @@ public abstract class ApiClientBase
         {
             if (response.IsSuccessStatusCode)
             {
-                // 204 No Content: there is no body to read (e.g. a successful delete)
+                // 204 No Content: there is no body to read
                 if (response.StatusCode == HttpStatusCode.NoContent)
                     return ApiResult<T>.Ok(default);
 
-                try
-                {
-                    return ApiResult<T>.Ok(await response.Content.ReadFromJsonAsync<T>());
-                }
-                catch (JsonException)
-                {
-                    return ApiResult<T>.Fail("The server sent an unexpected response.");
-                }
+                // The data is in the "result" field of the envelope (null for operations without data, e.g. a delete).
+                var envelope = await response.Content.ReadEnvelopeAsync<T>();
+                return envelope is null
+                    ? ApiResult<T>.Fail("The server sent an unexpected response.")
+                    : ApiResult<T>.Ok(envelope.Result);
             }
 
             switch (response.StatusCode)
@@ -89,39 +85,12 @@ public abstract class ApiClientBase
         }
     }
 
-    /// <summary>
-    /// The API sends errors in two forms:
-    ///  1) { "message": "..." }                       - from ExceptionHandlingMiddleware
-    ///  2) { "errors": { "Field": ["message", ...] } } - automatic [ApiController] validation
-    /// </summary>
+    /// <summary>The API sends every error in an envelope: the message for the user is in "errorMessage".</summary>
     private static async Task<string> ReadErrorMessageAsync(HttpResponseMessage response)
     {
-        var fallback = $"The operation did not succeed (code {(int)response.StatusCode}). Try again.";
-        try
-        {
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) return fallback;
-
-            if (root.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String)
-                return message.GetString() ?? fallback;
-
-            if (root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object)
-            {
-                var messages = errors.EnumerateObject()
-                    .SelectMany(field => field.Value.ValueKind == JsonValueKind.Array
-                        ? field.Value.EnumerateArray().Select(e => e.GetString())
-                        : Enumerable.Empty<string?>())
-                    .Where(m => !string.IsNullOrWhiteSpace(m))
-                    .Distinct()
-                    .ToList();
-                if (messages.Count > 0) return string.Join(" ", messages);
-            }
-        }
-        catch (JsonException)
-        {
-            // the body was not JSON (e.g. a proxy's HTML error page)
-        }
-        return fallback;
+        var envelope = await response.Content.ReadEnvelopeAsync<object>();
+        return string.IsNullOrWhiteSpace(envelope?.ErrorMessage)
+            ? $"The operation did not succeed (code {(int)response.StatusCode}). Try again."
+            : envelope.ErrorMessage;
     }
 }

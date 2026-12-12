@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using RestaurantCarol.Infrastructure.Logging;
+using RestaurantCarol.Application.Logging;
+using RestaurantCarol.Infrastructure.ResponseHandling;
 
 namespace RestaurantCarol.Infrastructure.Security;
 
@@ -49,8 +50,8 @@ public class CsrfProtectionMiddleware
         _activityLog.LogWarning("CSRF: {Method} {Path} request blocked, coming from {Source}",
             context.Request.Method, context.Request.Path.Value, DescribeSource(context.Request));
 
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-        await context.Response.WriteAsJsonAsync(new { message = "The request was blocked: it does not come from the Restaurant Carol site." });
+        await context.Response.WriteEnvelopeErrorAsync(StatusCodes.Status403Forbidden,
+            "The request was blocked: it does not come from the Restaurant Carol site.");
     }
 
     private bool IsTrustedSource(HttpRequest request)

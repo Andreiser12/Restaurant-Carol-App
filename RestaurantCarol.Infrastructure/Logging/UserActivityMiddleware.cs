@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using RestaurantCarol.Domain.Exceptions;
+using RestaurantCarol.Application.Logging;
 
 namespace RestaurantCarol.Infrastructure.Logging;
 
@@ -42,8 +44,8 @@ public class UserActivityMiddleware
             // so the final code is not set yet here: it is deduced from the exception type.
             var status = ex switch
             {
-                ExceptionHandling.NotFoundException => StatusCodes.Status404NotFound,
-                ExceptionHandling.BadRequestException => StatusCodes.Status400BadRequest,
+                NotFoundException => StatusCodes.Status404NotFound,
+                BadRequestException => StatusCodes.Status400BadRequest,
                 _ => StatusCodes.Status500InternalServerError
             };
             Write(context, status, stopwatch.ElapsedMilliseconds);

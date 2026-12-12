@@ -5,7 +5,7 @@ using RestaurantCarol.Shared.DTOs.Auth;
 using RestaurantCarol.Shared.DTOs.Menu;
 using RestaurantCarol.Shared.DTOs.Orders;
 
-namespace RestaurantCarol.API.Mapping;
+namespace RestaurantCarol.Application.Mapping;
 
 /// <summary>
 /// Conversion between the Domain entities and the DTOs sent to the client.

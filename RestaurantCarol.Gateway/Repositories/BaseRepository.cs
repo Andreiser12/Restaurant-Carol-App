@@ -38,4 +38,25 @@ public abstract class BaseRepository
 
     /// <summary>C# null -> SQL NULL (DBNull.Value).</summary>
     protected static object DbValue(object? value) => value ?? DBNull.Value;
+
+    /// <summary>
+    /// Runs a database call and replaces the SQL errors that <paramref name="translate"/> knows
+    /// (the THROW 51000... of our procedures, constraint violations) with business exceptions
+    /// from the Domain layer. That way the layers above never see SqlException (they do not depend on SQL Server).
+    /// An error that is not translated (translate returns null) goes up unchanged.
+    /// </summary>
+    protected static async Task<T> TranslateErrorsAsync<T>(Func<Task<T>> call, Func<SqlException, Exception?> translate)
+    {
+        try
+        {
+            return await call();
+        }
+        catch (SqlException ex)
+        {
+            var translated = translate(ex);
+            if (translated is null)
+                throw; // "throw;" without a variable keeps the original stack trace of the error
+            throw translated;
+        }
+    }
 }

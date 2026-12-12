@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using RestaurantCarol.Infrastructure.ExceptionHandling;
+using RestaurantCarol.Domain.Exceptions;
 
 namespace RestaurantCarol.Tests;
 
@@ -23,7 +24,12 @@ public class ExceptionHandlingMiddlewareTests
 
         context.Response.Body.Position = 0;
         using var json = await JsonDocument.ParseAsync(context.Response.Body);
-        return (context.Response.StatusCode, json.RootElement.GetProperty("message").GetString()!);
+
+        // The error comes in an Envelope: no data, the message in errorMessage.
+        var root = json.RootElement;
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("result").ValueKind);
+        Assert.True(root.TryGetProperty("timeGenerated", out _));
+        return (context.Response.StatusCode, root.GetProperty("errorMessage").GetString()!);
     }
 
     [Fact]

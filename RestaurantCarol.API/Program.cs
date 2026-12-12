@@ -3,14 +3,14 @@ using Microsoft.AspNetCore.Rewrite;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using RestaurantCarol.API.Services;
-using RestaurantCarol.Domain.Interfaces;
-using RestaurantCarol.Gateway.Captcha;
-using RestaurantCarol.Gateway.Payment;
-using RestaurantCarol.Gateway.Repositories;
+using RestaurantCarol.Application;
+using RestaurantCarol.Application.Images;
+using RestaurantCarol.Application.Logging;
+using RestaurantCarol.Gateway;
 using RestaurantCarol.Infrastructure;
 using RestaurantCarol.Infrastructure.ExceptionHandling;
 using RestaurantCarol.Infrastructure.Logging;
+using RestaurantCarol.Infrastructure.ResponseHandling;
 using RestaurantCarol.Infrastructure.Security;
 using RestaurantCarol.Persistence;
 using Serilog;
@@ -86,35 +86,16 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 // ---------------------------------------------------------------------------
-// Service registration (Dependency Injection), by layer.
+// Service registration (Dependency Injection), by layer. Each layer registers its own
+// services in its ServiceCollectionExtensions class:
 //   Singleton = a single instance for the whole application
 //   Scoped    = a new instance for every HTTP request
 // ---------------------------------------------------------------------------
-
-// 1. Persistence: it only keeps the connection string, so it can be a Singleton.
-builder.Services.AddSingleton<RestaurantCarolDbContext>();
-
-// 2. Gateway: repositories (data access) + external services
-builder.Services.AddScoped<IUserRepository, UserRepository>();
-builder.Services.AddScoped<IMenuRepository, MenuRepository>();
-builder.Services.AddScoped<IAddressRepository, AddressRepository>();
-builder.Services.AddScoped<IOrderRepository, OrderRepository>();
-builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
-// HttpClient managed by the framework (connection reuse), with a time limit for the call to Google.
-builder.Services.AddHttpClient<ICaptchaVerifier, RecaptchaVerifier>(client => client.Timeout = TimeSpan.FromSeconds(10));
-
-// 3. Infrastructure: JWT token, password hashing
-builder.Services.AddInfrastructureServices();
-
-// 4. API: services with the application rules
-var orderSettings = builder.Configuration.GetSection(OrderSettings.SectionName).Get<OrderSettings>() ?? new OrderSettings();
-builder.Services.AddSingleton(orderSettings);
-builder.Services.AddSingleton<OrderPricingCalculator>();
-builder.Services.AddScoped<IAuthService, AuthService>();
-builder.Services.AddScoped<DishService>();
-builder.Services.AddScoped<AddressService>();
-builder.Services.AddScoped<OrderService>();
-builder.Services.AddScoped<ImageUploadService>();
+builder.Services
+    .AddPersistenceServices()                          // 1. Persistence: the connection to SQL Server
+    .AddGatewayServices()                              // 2. Gateway: repositories (stored procedures), Stripe, reCAPTCHA
+    .AddApplicationServices(builder.Configuration)     // 3. Application: the Context classes (business logic)
+    .AddInfrastructureServices();                      // 4. Infrastructure: JWT token, password hashing, image upload
 
 // CORS: the browser lets the Blazor site (another port = another "origin") call the API.
 // Only the sites in the list (Cors:AllowedOrigins), not any site: a foreign site cannot read
@@ -162,6 +143,20 @@ builder.Services.AddAuthentication(options =>
         ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
     };
+
+    // Missing / expired token (401) and wrong role (403) are answered with an Envelope too,
+    // like every other response of the API (by default they have no body).
+    options.Events = new JwtBearerEvents
+    {
+        OnChallenge = async context =>
+        {
+            context.HandleResponse(); // instead of the default empty 401
+            await context.Response.WriteEnvelopeErrorAsync(StatusCodes.Status401Unauthorized,
+                "You need to log in to do this.");
+        },
+        OnForbidden = context => context.Response.WriteEnvelopeErrorAsync(StatusCodes.Status403Forbidden,
+            "Your account is not allowed to do this.")
+    };
 });
 
 builder.Services.AddAuthorization();
@@ -176,6 +171,7 @@ var app = builder.Build();
 // ---------------------------------------------------------------------------
 app.UseMiddleware<SecurityHeadersMiddleware>(); // security headers on every response, errors included
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseEnvelopeStatusCodePages(); // 404 / 405 / 415 on /api without a body -> Envelope too
 
 if (!app.Environment.IsDevelopment())
 {
@@ -191,12 +187,12 @@ using (var htaccess = File.OpenText(Path.Combine(app.Environment.ContentRootPath
 
 // Uploaded images (wwwroot/uploads) are served as static files, at /uploads/...
 // Only this folder is exposed (not the whole project), and the extensions are already filtered on upload.
-var uploadsFolder = Path.Combine(app.Environment.ContentRootPath, "wwwroot", ImageUploadService.FolderName);
+var uploadsFolder = Path.Combine(app.Environment.ContentRootPath, "wwwroot", DishImages.FolderName);
 Directory.CreateDirectory(uploadsFolder);
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadsFolder),
-    RequestPath = "/" + ImageUploadService.FolderName
+    RequestPath = "/" + DishImages.FolderName
 });
 
 if (app.Environment.IsDevelopment())

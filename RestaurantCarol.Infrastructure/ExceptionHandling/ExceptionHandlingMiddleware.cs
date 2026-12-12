@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using RestaurantCarol.Domain.Exceptions;
+using RestaurantCarol.Infrastructure.ResponseHandling;
 
 namespace RestaurantCarol.Infrastructure.ExceptionHandling;
 
@@ -52,9 +54,7 @@ public class ExceptionHandlingMiddleware
         }
     }
 
-    private static Task WriteErrorAsync(HttpContext context, int statusCode, string message)
-    {
-        context.Response.StatusCode = statusCode;
-        return context.Response.WriteAsJsonAsync(new { message });
-    }
+    /// <summary>The error is sent in an Envelope: { "result": null, "errorMessage": "...", "timeGenerated": "..." }.</summary>
+    private static Task WriteErrorAsync(HttpContext context, int statusCode, string message) =>
+        context.Response.WriteEnvelopeErrorAsync(statusCode, message);
 }

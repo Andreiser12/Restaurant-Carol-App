@@ -1,26 +1,25 @@
-using RestaurantCarol.Infrastructure.ExceptionHandling;
-using RestaurantCarol.Infrastructure.Logging;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+using RestaurantCarol.Application.Images;
+using RestaurantCarol.Application.Logging;
+using RestaurantCarol.Domain.Exceptions;
 using RestaurantCarol.Infrastructure.Security;
 
-namespace RestaurantCarol.API.Services;
+namespace RestaurantCarol.Infrastructure.FileStorage;
 
 /// <summary>
-/// Saves the dish images uploaded by the chef / manager in wwwroot/uploads,
+/// Infrastructure (files on disk + security): saves the dish images uploaded by the chef / manager in wwwroot/uploads,
 /// from where the API serves them as static files (e.g. /uploads/upload-3f2a....png).
 /// </summary>
 public class ImageUploadService
 {
-    /// <summary>The names of uploaded files start with this prefix (it tells them apart from the site's images).</summary>
-    public const string FilePrefix = "upload-";
-
-    public const string FolderName = "uploads";
-
     private readonly string _folder;
     private readonly ILogger _activityLog;
 
     public ImageUploadService(IWebHostEnvironment environment, ILoggerFactory loggerFactory)
     {
-        _folder = Path.Combine(environment.ContentRootPath, "wwwroot", FolderName);
+        _folder = Path.Combine(environment.ContentRootPath, "wwwroot", DishImages.FolderName);
         _activityLog = loggerFactory.CreateLogger(ActivityLog.Category);
     }
 
@@ -61,7 +60,7 @@ public class ImageUploadService
 
         // The original name is NEVER used (it could contain "..\" or special characters):
         // the file gets a new random name, with the extension checked above.
-        var storedName = $"{FilePrefix}{Guid.NewGuid():N}{extension}";
+        var storedName = $"{DishImages.FilePrefix}{Guid.NewGuid():N}{extension}";
         var path = Path.Combine(_folder, storedName);
         Directory.CreateDirectory(_folder);
 

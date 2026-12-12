@@ -5,42 +5,45 @@
 
 <PageTitle>My orders - Restaurant Carol</PageTitle>
 
-<PageHeader Title="My orders" Subtitle="The history and status of your orders">
-    <NavLinkButton Href="addresses" Icon="@Icons.Material.Filled.Home">My addresses</NavLinkButton>
-</PageHeader>
+@* Opened from the ADDRESS / ORDER STATUS panels of the menu: same background, the inside of the restaurant. *@
+<MudElement HtmlTag="div" Class="carol-interior-page">
+    <PageHeader Title="My orders" Subtitle="The history and status of your orders">
+        <NavLinkButton Href="addresses" Icon="@Icons.Material.Filled.Home">My addresses</NavLinkButton>
+    </PageHeader>
 
-<PagePanel>
-    @if (!string.IsNullOrEmpty(Placed))
-    {
-        <MudAlert Severity="Severity.Success" Class="mb-4">Order @Placed was sent. You can track it below.</MudAlert>
-    }
-    <StatusMessage @bind-Text="message" IsError="messageIsError" />
+    <PagePanel>
+        @if (!string.IsNullOrEmpty(Placed))
+        {
+            <MudAlert Severity="Severity.Success" Class="mb-4">Order @Placed was sent. You can track it below.</MudAlert>
+        }
+        <StatusMessage @bind-Text="message" IsError="messageIsError" />
 
-    <PanelToolbar Title="Orders" Busy="isLoading" OnRefresh="LoadAsync" />
+        <PanelToolbar Title="Orders" Busy="isLoading" OnRefresh="LoadAsync" />
 
-    @if (orders is null)
-    {
-        <LoadingText>Loading the orders...</LoadingText>
-    }
-    else
-    {
-        <OrdersTable Orders="orders" Caption="Your orders, newest first"
-                     EmptyText="You have not placed any order yet.">
-            <Actions Context="order">
-                @if (order.Status is OrderStatus.Registered or OrderStatus.Preparing)
-                {
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => CancelAsync(order)">Cancel</MudButton>
-                }
-                else if (order.Status == OrderStatus.Delivered)
-                {
-                    <MudText Typo="Typo.caption" Color="Color.Primary">+@order.LoyaltyPoints points</MudText>
-                }
-            </Actions>
-        </OrdersTable>
-    }
+        @if (orders is null)
+        {
+            <LoadingText>Loading the orders...</LoadingText>
+        }
+        else
+        {
+            <OrdersTable Orders="orders" Caption="Your orders, newest first"
+                         EmptyText="You have not placed any order yet.">
+                <Actions Context="order">
+                    @if (order.Status is OrderStatus.Registered or OrderStatus.Preparing)
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => CancelAsync(order)">Cancel</MudButton>
+                    }
+                    else if (order.Status == OrderStatus.Delivered)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Primary">+@order.LoyaltyPoints points</MudText>
+                    }
+                </Actions>
+            </OrdersTable>
+        }
 
-    <MudButton Href="menu" Variant="Variant.Filled" Color="Color.Primary" Class="mt-4">Order again</MudButton>
-</PagePanel>
+        <MudButton Href="menu" Variant="Variant.Filled" Color="Color.Primary" Class="mt-4">Order again</MudButton>
+    </PagePanel>
+</MudElement>
 
 @code {
     /// <summary>The code of the order just placed, sent by the Checkout page in the URL (?placed=...).</summary>

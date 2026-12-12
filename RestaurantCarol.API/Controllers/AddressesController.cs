@@ -2,8 +2,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestaurantCarol.API.Authorization;
 using RestaurantCarol.API.Extensions;
-using RestaurantCarol.API.Services;
+using RestaurantCarol.Application.Contexts;
 using RestaurantCarol.Shared.DTOs.Orders;
+using RestaurantCarol.Infrastructure.ResponseHandling;
 
 namespace RestaurantCarol.API.Controllers;
 
@@ -16,36 +17,36 @@ namespace RestaurantCarol.API.Controllers;
 [Authorize(Roles = Roles.Customer)]
 public class AddressesController : ControllerBase
 {
-    private readonly AddressService _addressService;
+    private readonly AddressContext _addressContext;
 
-    public AddressesController(AddressService addressService)
+    public AddressesController(AddressContext addressContext)
     {
-        _addressService = addressService;
+        _addressContext = addressContext;
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<AddressDto>>> GetMine() =>
-        Ok(await _addressService.GetForUserAsync(User.GetUserId()));
+    public async Task<ActionResult<Envelope<List<AddressDto>>>> GetMine() =>
+        this.OkEnvelope(await _addressContext.GetForUserAsync(User.GetUserId()));
 
     [HttpPost]
-    public async Task<ActionResult<AddressDto>> Add([FromBody] AddressRequest request) =>
-        Ok(await _addressService.AddAsync(User.GetUserId(), request));
+    public async Task<ActionResult<Envelope<AddressDto>>> Add([FromBody] AddressRequest request) =>
+        this.OkEnvelope(await _addressContext.AddAsync(User.GetUserId(), request));
 
     [HttpPut("{id:int}")]
-    public async Task<ActionResult<AddressDto>> Update(int id, [FromBody] AddressRequest request) =>
-        Ok(await _addressService.UpdateAsync(User.GetUserId(), id, request));
+    public async Task<ActionResult<Envelope<AddressDto>>> Update(int id, [FromBody] AddressRequest request) =>
+        this.OkEnvelope(await _addressContext.UpdateAsync(User.GetUserId(), id, request));
 
     [HttpPut("{id:int}/default")]
-    public async Task<IActionResult> SetDefault(int id)
+    public async Task<ActionResult<Envelope>> SetDefault(int id)
     {
-        await _addressService.SetDefaultAsync(User.GetUserId(), id);
-        return NoContent();
+        await _addressContext.SetDefaultAsync(User.GetUserId(), id);
+        return this.OkEnvelope();
     }
 
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<ActionResult<Envelope>> Delete(int id)
     {
-        await _addressService.DeleteAsync(User.GetUserId(), id);
-        return NoContent();
+        await _addressContext.DeleteAsync(User.GetUserId(), id);
+        return this.OkEnvelope();
     }
 }

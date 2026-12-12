@@ -3,9 +3,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestaurantCarol.API.Authorization;
 using RestaurantCarol.API.Extensions;
-using RestaurantCarol.API.Services;
-using RestaurantCarol.Infrastructure.ExceptionHandling;
+using RestaurantCarol.Application.Contexts;
+using RestaurantCarol.Domain.Exceptions;
 using RestaurantCarol.Shared.DTOs.Orders;
+using RestaurantCarol.Infrastructure.ResponseHandling;
 
 namespace RestaurantCarol.API.Controllers;
 
@@ -19,26 +20,26 @@ namespace RestaurantCarol.API.Controllers;
 [Authorize(Roles = Roles.Customer)]
 public class PaymentsController : ControllerBase
 {
-    private readonly OrderService _orderService;
+    private readonly OrderContext _orderContext;
     private readonly IConfiguration _configuration;
 
-    public PaymentsController(OrderService orderService, IConfiguration configuration)
+    public PaymentsController(OrderContext orderContext, IConfiguration configuration)
     {
-        _orderService = orderService;
+        _orderContext = orderContext;
         _configuration = configuration;
     }
 
     [HttpPost("checkout-session")]
-    public async Task<ActionResult<CheckoutSessionDto>> CreateCheckoutSession([FromBody] PlaceOrderRequest request)
+    public async Task<ActionResult<Envelope<CheckoutSessionDto>>> CreateCheckoutSession([FromBody] PlaceOrderRequest request)
     {
         var email = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
-        var url = await _orderService.StartOnlinePaymentAsync(User.GetUserId(), email, request, GetClientBaseUrl());
-        return Ok(new CheckoutSessionDto { Url = url });
+        var url = await _orderContext.StartOnlinePaymentAsync(User.GetUserId(), email, request, GetClientBaseUrl());
+        return this.OkEnvelope(new CheckoutSessionDto { Url = url });
     }
 
     [HttpPost("confirm")]
-    public async Task<ActionResult<OrderDto>> Confirm([FromBody] ConfirmPaymentRequest request) =>
-        Ok(await _orderService.ConfirmOnlinePaymentAsync(User.GetUserId(), request.SessionId));
+    public async Task<ActionResult<Envelope<OrderDto>>> Confirm([FromBody] ConfirmPaymentRequest request) =>
+        this.OkEnvelope(await _orderContext.ConfirmOnlinePaymentAsync(User.GetUserId(), request.SessionId));
 
     /// <summary>
     /// The address of the Blazor site, where Stripe sends the customer after paying.

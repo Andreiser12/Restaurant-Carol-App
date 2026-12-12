@@ -30,6 +30,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RestaurantCarol.Tests", "Re
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RestaurantCarol.Web", "RestaurantCarol.Web\RestaurantCarol.Web.csproj", "{FE9E09E4-A0A0-4EA4-823D-96816E5F2EB5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RestaurantCarol.Application", "RestaurantCarol.Application\RestaurantCarol.Application.csproj", "{2D4D71BA-DFCE-43C0-B5FF-550E4327D758}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -148,6 +150,18 @@ Global
 		{FE9E09E4-A0A0-4EA4-823D-96816E5F2EB5}.Release|x64.Build.0 = Release|Any CPU
 		{FE9E09E4-A0A0-4EA4-823D-96816E5F2EB5}.Release|x86.ActiveCfg = Release|Any CPU
 		{FE9E09E4-A0A0-4EA4-823D-96816E5F2EB5}.Release|x86.Build.0 = Release|Any CPU
+		{2D4D71BA-DFCE-43C0-B5FF-550E4327D758}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2D4D71BA-DFCE-43C0-B5FF-550E4327D758}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2D4D71BA-DFCE-43C0-B5FF-550E4327D758}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{2D4D71BA-DFCE-43C0-B5FF-550E4327D758}.Debug|x64.Build.0 = Debug|Any CPU
+		{2D4D71BA-DFCE-43C0-B5FF-550E4327D758}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{2D4D71BA-DFCE-43C0-B5FF-550E4327D758}.Debug|x86.Build.0 = Debug|Any CPU
+		{2D4D71BA-DFCE-43C0-B5FF-550E4327D758}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2D4D71BA-DFCE-43C0-B5FF-550E4327D758}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2D4D71BA-DFCE-43C0-B5FF-550E4327D758}.Release|x64.ActiveCfg = Release|Any CPU
+		{2D4D71BA-DFCE-43C0-B5FF-550E4327D758}.Release|x64.Build.0 = Release|Any CPU
+		{2D4D71BA-DFCE-43C0-B5FF-550E4327D758}.Release|x86.ActiveCfg = Release|Any CPU
+		{2D4D71BA-DFCE-43C0-B5FF-550E4327D758}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

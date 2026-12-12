@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using RestaurantCarol.Domain.Entities;
+using RestaurantCarol.Domain.Exceptions;
 using RestaurantCarol.Domain.Interfaces;
 using RestaurantCarol.Persistence;
 
@@ -58,7 +59,7 @@ public class AddressRepository : BaseRepository, IAddressRepository
         command.Parameters.Add(new SqlParameter("@addressId", addressId));
         command.Parameters.Add(new SqlParameter("@address", text));
         command.Parameters.Add(new SqlParameter("@userId", userId));
-        await command.ExecuteNonQueryAsync();
+        await TranslateErrorsAsync(() => command.ExecuteNonQueryAsync(), TranslateAddressError);
     }
 
     public async Task SetDefaultAsync(int addressId, int userId)
@@ -67,7 +68,7 @@ public class AddressRepository : BaseRepository, IAddressRepository
         await using var command = Procedure(connection, "SetDefaultAddress");
         command.Parameters.Add(new SqlParameter("@addressId", addressId));
         command.Parameters.Add(new SqlParameter("@userId", userId));
-        await command.ExecuteNonQueryAsync();
+        await TranslateErrorsAsync(() => command.ExecuteNonQueryAsync(), TranslateAddressError);
     }
 
     public async Task DeleteAsync(int addressId, int userId)
@@ -76,6 +77,13 @@ public class AddressRepository : BaseRepository, IAddressRepository
         await using var command = Procedure(connection, "DeleteAddress");
         command.Parameters.Add(new SqlParameter("@addressId", addressId));
         command.Parameters.Add(new SqlParameter("@userId", userId));
-        await command.ExecuteNonQueryAsync();
+        await TranslateErrorsAsync(() => command.ExecuteNonQueryAsync(), TranslateAddressError);
     }
+
+    /// <summary>
+    /// The procedures throw 51004 both when the address does not exist and when it belongs to another user.
+    /// Both cases answer 404, so the existence of other people's addresses is not revealed.
+    /// </summary>
+    private static Exception? TranslateAddressError(SqlException ex) =>
+        ex.Number == SqlErrorCodes.AddressNotFound ? new ItemNotFoundException("The address does not exist.") : null;
 }

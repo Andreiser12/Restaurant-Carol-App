@@ -4,7 +4,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using RestaurantCarol.Infrastructure.Logging;
+using RestaurantCarol.Application.Logging;
+using RestaurantCarol.Infrastructure.ResponseHandling;
 
 namespace RestaurantCarol.Infrastructure.Security;
 
@@ -54,10 +55,8 @@ public static class RateLimitingSetup
                     .LogWarning("Rate limiting: client {Client} exceeded {Limit} requests/minute, blocked for {Seconds} s ({Method} {Path})",
                         ClientKey(context), PermitLimit, retryAfter, context.Request.Method, context.Request.Path.Value);
 
-                await context.Response.WriteAsJsonAsync(new
-                {
-                    message = $"Too many requests. Try again in {retryAfter} seconds."
-                }, cancellationToken);
+                await context.Response.WriteAsJsonAsync(
+                    Envelope.Error($"Too many requests. Try again in {retryAfter} seconds."), cancellationToken);
             };
         });
     }

@@ -1,10 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
-using RestaurantCarol.Infrastructure.ExceptionHandling;
 using RestaurantCarol.Infrastructure.Security;
 using RestaurantCarol.Shared.DTOs.Orders;
 using RestaurantCarol.Shared.Validation;
+using RestaurantCarol.Domain.Exceptions;
 
 namespace RestaurantCarol.Tests;
 

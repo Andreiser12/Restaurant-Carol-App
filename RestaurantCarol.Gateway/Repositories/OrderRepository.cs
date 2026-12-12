@@ -2,6 +2,7 @@ using System.Data;
 using Microsoft.Data.SqlClient;
 using RestaurantCarol.Domain.Entities;
 using RestaurantCarol.Domain.Enums;
+using RestaurantCarol.Domain.Exceptions;
 using RestaurantCarol.Domain.Interfaces;
 using RestaurantCarol.Gateway.Mapping;
 using RestaurantCarol.Persistence;
@@ -41,9 +42,24 @@ public class OrderRepository : BaseRepository, IOrderRepository
         command.Parameters.Add(idParam);
         command.Parameters.Add(new SqlParameter("@stripePaymentId", DbValue(order.PaymentId)));
 
-        await command.ExecuteNonQueryAsync();
+        await TranslateErrorsAsync(() => command.ExecuteNonQueryAsync(), TranslatePlaceOrderError);
         return (int)idParam.Value;
     }
+
+    /// <summary>
+    /// Out of stock / empty order: the procedure's own message reaches the customer.
+    /// A unique index violation means the same online payment was saved already (two simultaneous
+    /// confirmations hit the unique index on StripePaymentId): DuplicateEntryException, which is NOT a
+    /// bad request, so the caller looks up the existing order instead of refunding the payment.
+    /// </summary>
+    private static Exception? TranslatePlaceOrderError(SqlException ex) => ex.Number switch
+    {
+        SqlErrorCodes.InsufficientStock or SqlErrorCodes.EmptyOrder => new ValidationBadRequestException(ex.Message),
+        SqlErrorCodes.AddressNotOwned => new ValidationBadRequestException("The selected delivery address does not exist."),
+        SqlErrorCodes.UniqueIndexViolation or SqlErrorCodes.UniqueConstraintViolation =>
+            new DuplicateEntryException("This order has already been saved.", ex),
+        _ => null
+    };
 
     public async Task<Order?> GetByIdAsync(int orderId)
     {

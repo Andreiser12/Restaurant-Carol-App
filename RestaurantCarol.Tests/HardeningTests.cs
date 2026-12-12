@@ -11,10 +11,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using RestaurantCarol.API.Controllers;
-using RestaurantCarol.API.Services;
+using RestaurantCarol.Application.Contexts;
 using RestaurantCarol.Domain.Interfaces;
 using RestaurantCarol.Gateway.Captcha;
-using RestaurantCarol.Infrastructure.ExceptionHandling;
 using RestaurantCarol.Infrastructure.Security;
 using RestaurantCarol.Shared.DTOs.Auth;
 using RestaurantCarol.Web;
@@ -22,6 +21,8 @@ using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Metadata.Profiles.Exif;
 using SixLabors.ImageSharp.PixelFormats;
+using RestaurantCarol.Domain.Exceptions;
+using RestaurantCarol.Infrastructure.ResponseHandling;
 
 namespace RestaurantCarol.Tests;
 
@@ -58,7 +59,9 @@ public class RateLimitingTests
         var blocked = await client.GetAsync("/api/menu/categories");
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
         Assert.True(blocked.Headers.RetryAfter?.Delta?.TotalSeconds is > 0 and <= 60);
-        Assert.Contains("Too many requests", await blocked.Content.ReadAsStringAsync());
+        // the 429 answer is an Envelope too, with the message in errorMessage
+        using var json = System.Text.Json.JsonDocument.Parse(await blocked.Content.ReadAsStringAsync());
+        Assert.Contains("Too many requests", json.RootElement.GetProperty("errorMessage").GetString());
     }
 
     [Fact]
@@ -142,7 +145,7 @@ public class CaptchaTests
         public Task<bool> VerifyAsync(string? token, string? remoteIp) => Task.FromResult(_valid);
     }
 
-    private sealed class FakeAuthService : IAuthService
+    private sealed class FakeAuthContext : IAuthContext
     {
         public int Calls;
         public Task<AuthResponse> LoginAsync(LoginRequest request) { Calls++; return Task.FromResult(new AuthResponse { Success = true }); }
@@ -150,7 +153,7 @@ public class CaptchaTests
         public Task<UserDto?> GetUserByIdAsync(int userId) => Task.FromResult<UserDto?>(null);
     }
 
-    private static AuthController Controller(bool captchaValid, FakeAuthService auth) =>
+    private static AuthController Controller(bool captchaValid, FakeAuthContext auth) =>
         new(auth, new FakeCaptcha(captchaValid), NullLoggerFactory.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
@@ -159,30 +162,41 @@ public class CaptchaTests
     [Fact]
     public async Task Login_WithFailedCaptcha_IsRejected_BeforeCheckingThePassword()
     {
-        var auth = new FakeAuthService();
+        var auth = new FakeAuthContext();
         var result = await Controller(false, auth).Login(new LoginRequest { Email = "a@b.ro", Password = "x" });
 
-        Assert.IsType<BadRequestObjectResult>(result);
+        AssertCaptchaRejected(result);
         Assert.Equal(0, auth.Calls);
     }
 
     [Fact]
     public async Task Register_WithFailedCaptcha_IsRejected()
     {
-        var auth = new FakeAuthService();
+        var auth = new FakeAuthContext();
         var result = await Controller(false, auth).Register(new RegisterRequest());
 
-        Assert.IsType<BadRequestObjectResult>(result);
+        AssertCaptchaRejected(result);
         Assert.Equal(0, auth.Calls);
+    }
+
+    /// <summary>400 with the reCAPTCHA message in the envelope (and no data).</summary>
+    private static void AssertCaptchaRejected(IActionResult result)
+    {
+        var objectResult = Assert.IsAssignableFrom<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status400BadRequest, objectResult.StatusCode);
+        var envelope = Assert.IsType<Envelope<AuthResponse>>(objectResult.Value);
+        Assert.Null(envelope.Result);
+        Assert.Contains("robot", envelope.ErrorMessage);
     }
 
     [Fact]
     public async Task Login_WithValidCaptcha_Continues()
     {
-        var auth = new FakeAuthService();
+        var auth = new FakeAuthContext();
         var result = await Controller(true, auth).Login(new LoginRequest { Email = "a@b.ro", Password = "x", CaptchaToken = "t" });
 
-        Assert.IsType<OkObjectResult>(result);
+        var ok = Assert.IsType<OkObjectResult>(result);
+        Assert.True(Assert.IsType<Envelope<AuthResponse>>(ok.Value).Result!.Success);
         Assert.Equal(1, auth.Calls);
     }
 }

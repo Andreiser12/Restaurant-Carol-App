@@ -1,6 +1,6 @@
 using System;
 
-namespace RestaurantCarol.Infrastructure.ExceptionHandling;
+namespace RestaurantCarol.Domain.Exceptions;
 
 public abstract class BadRequestException : Exception
 {

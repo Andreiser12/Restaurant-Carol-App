@@ -1,4 +1,4 @@
-namespace RestaurantCarol.API.Services;
+namespace RestaurantCarol.Application.Settings;
 
 /// <summary>
 /// The business rules, read from appsettings.json (the "Orders" section).

@@ -1,4 +1,5 @@
-using RestaurantCarol.API.Services;
+using RestaurantCarol.Application.Pricing;
+using RestaurantCarol.Application.Settings;
 
 namespace RestaurantCarol.Tests;
 

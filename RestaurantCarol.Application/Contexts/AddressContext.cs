@@ -1,17 +1,17 @@
-using Microsoft.Data.SqlClient;
-using RestaurantCarol.API.Mapping;
+using RestaurantCarol.Application.Mapping;
 using RestaurantCarol.Domain.Interfaces;
-using RestaurantCarol.Infrastructure.ExceptionHandling;
 using RestaurantCarol.Shared.DTOs.Orders;
+using RestaurantCarol.Domain.Exceptions;
 
-namespace RestaurantCarol.API.Services;
+namespace RestaurantCarol.Application.Contexts;
 
-public class AddressService
+/// <summary>Application layer: the customer's delivery addresses (at most 10, ownership checked by the database).</summary>
+public class AddressContext
 {
     private const int MaxAddressesPerUser = 10;
     private readonly IAddressRepository _addressRepository;
 
-    public AddressService(IAddressRepository addressRepository)
+    public AddressContext(IAddressRepository addressRepository)
     {
         _addressRepository = addressRepository;
     }
@@ -31,38 +31,23 @@ public class AddressService
 
     public async Task<AddressDto> UpdateAsync(int userId, int addressId, AddressRequest request)
     {
-        await RunAsync(() => _addressRepository.UpdateAsync(addressId, userId, request.Text.Trim()));
+        await _addressRepository.UpdateAsync(addressId, userId, request.Text.Trim());
         if (request.IsDefault)
-            await RunAsync(() => _addressRepository.SetDefaultAsync(addressId, userId));
+            await _addressRepository.SetDefaultAsync(addressId, userId);
         return await GetOwnedAsync(userId, addressId);
     }
 
+    // A missing address, or one of another user, makes the repository throw ItemNotFoundException (404).
     public Task SetDefaultAsync(int userId, int addressId) =>
-        RunAsync(() => _addressRepository.SetDefaultAsync(addressId, userId));
+        _addressRepository.SetDefaultAsync(addressId, userId);
 
     public Task DeleteAsync(int userId, int addressId) =>
-        RunAsync(() => _addressRepository.DeleteAsync(addressId, userId));
+        _addressRepository.DeleteAsync(addressId, userId);
 
     private async Task<AddressDto> GetOwnedAsync(int userId, int addressId)
     {
         var address = (await _addressRepository.GetForUserAsync(userId)).FirstOrDefault(a => a.Id == addressId)
             ?? throw new ItemNotFoundException("The address does not exist.");
         return DtoMapper.ToDto(address);
-    }
-
-    /// <summary>
-    /// The procedure throws 51004 both when the address does not exist and when it belongs to another user.
-    /// Both cases answer 404, so the existence of other people's addresses is not revealed.
-    /// </summary>
-    private static async Task RunAsync(Func<Task> action)
-    {
-        try
-        {
-            await action();
-        }
-        catch (SqlException ex) when (ex.Number == SqlErrorCodes.AddressNotFound)
-        {
-            throw new ItemNotFoundException("The address does not exist.");
-        }
     }
 }

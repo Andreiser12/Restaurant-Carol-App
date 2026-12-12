@@ -29,16 +29,56 @@ Categories and combo menus are defined in the database (see `Database/04_SeedDat
 
 ## Architecture
 
+The solution is split into layers; each layer depends only on the layers below it (no circular references):
+
 ```
-RestaurantCarol.Web      Site host: serves the Blazor client with HTTP security headers and .htaccess rules
-RestaurantCarol.Client   Blazor WebAssembly UI built with MudBlazor (pages, components, typed HTTP clients)
+RestaurantCarol.Web             Site host: serves the Blazor client with HTTP security headers and .htaccess rules
+RestaurantCarol.Client          Blazor WebAssembly UI built with MudBlazor (pages, components, typed HTTP clients)
         │  HTTP + JSON, JWT in the Authorization header
-RestaurantCarol.API      Controllers → Services (business rules) → repository interfaces
-RestaurantCarol.Gateway  Repositories (ADO.NET, stored procedures only)
-RestaurantCarol.Domain   Entities, enums, repository interfaces (no dependencies)
-RestaurantCarol.Shared   DTOs shared by API and Client (same validation attributes on both sides)
-RestaurantCarol.Infrastructure  JWT, BCrypt password hashing, global exception middleware
+RestaurantCarol.API             Controllers only (HTTP, roles); wires the layers together in Program.cs
+RestaurantCarol.Infrastructure  Cross-cutting: JWT, BCrypt, exception middleware, Envelope, activity log, security, image upload
+RestaurantCarol.Application     Business logic: Context classes (AuthContext, MenuContext, AddressContext, OrderContext),
+                                price calculation, DTO mapping
+RestaurantCarol.Gateway         Repositories (ADO.NET, stored procedures only); turns SQL errors into business exceptions
+RestaurantCarol.Persistence     The connection to SQL Server
+RestaurantCarol.Domain          Entities, enums, gateway interfaces, business exceptions (no dependencies)
+RestaurantCarol.Shared          DTOs shared by API and Client (same validation attributes on both sides)
 ```
+
+Project references:
+
+- Domain → (nothing)
+- Persistence → Domain
+- Gateway → Domain, Persistence
+- Application → Domain, Shared
+- Infrastructure → Application, Domain, Shared
+- API → all of the above
+
+The Application layer does not know SQL Server or ASP.NET. It works with the Domain interfaces (`IMenuRepository`, `IOrderRepository`…), and the Gateway implements them. Every layer registers its own services in a `ServiceCollectionExtensions` class:
+
+```csharp
+builder.Services
+    .AddPersistenceServices()
+    .AddGatewayServices()
+    .AddApplicationServices(builder.Configuration)
+    .AddInfrastructureServices();
+```
+
+### API responses: the Envelope
+
+Every response of the API has the same shape (`Infrastructure/ResponseHandling/Envelope.cs`), on success and on error:
+
+```json
+{ "result": { "id": 5, "text": "AFI Brasov", "isDefault": true }, "errorMessage": null, "timeGenerated": "2026-12-12T19:51:51Z" }
+{ "result": null, "errorMessage": "The address does not exist.", "timeGenerated": "2026-12-12T19:51:51Z" }
+```
+
+The HTTP status code still says what happened (200, 400, 401, 403, 404, 429, 500).
+
+- Controllers answer with `this.OkEnvelope(data)` / `this.ErrorEnvelope(message, statusCode)`; operations without data (delete, set default) return an empty envelope.
+- The errors that do not reach a controller use the same envelope: business exceptions (`ExceptionHandlingMiddleware`), invalid requests (`EnvelopeValidation`, instead of the default ProblemDetails), missing token / wrong role (JWT events in `Program.cs`), CSRF blocks, too many requests (429) and the bodiless answers of ASP.NET Core on `/api` such as an unknown address (404), a wrong method (405) or a body that is not JSON (415) (`EnvelopeStatusCodePages`).
+- In the client, `ApiEnvelope<T>` reads the envelope: `ApiClientBase` takes the data from `result` and shows `errorMessage` to the user, so the pages never parse JSON themselves.
+- `EnvelopeTests.cs` checks both sides: the server's envelope is read correctly by the client's HTTP clients.
 
 Security notes:
 - passwords are hashed with BCrypt; new accounts are always created as *Customer* (the role is not taken from the request);
@@ -82,7 +122,7 @@ Back it up, then run `01_CreateTables.sql`, `05_MigrateFromRomanianSchema.sql`, 
 
 ## Tests and CI
 
-`RestaurantCarol.Tests` (xUnit) covers the order pricing rules (`OrderPricingCalculator`), the shopping cart (`CartService`), the mapping of exceptions to HTTP status codes (`ExceptionHandlingMiddleware`) and the security rules (`SecurityTests`, `HardeningTests`). Run them with:
+`RestaurantCarol.Tests` (xUnit) covers the order pricing rules (`OrderPricingCalculator`), the shopping cart (`CartService`), the mapping of exceptions to HTTP status codes (`ExceptionHandlingMiddleware`), the API's response envelope on server and client (`EnvelopeTests`) and the security rules (`SecurityTests`, `HardeningTests`). Run them with:
 
 ```
 dotnet test RestaurantCarol.Tests
@@ -122,10 +162,10 @@ The workflow `.github/workflows/deploy-pages.yml` publishes the Blazor client to
 | **XSS** | Blazor HTML-encodes all displayed text (the project never renders raw HTML). Free-text inputs (names, addresses, dish name and description) reject `<` and `>` with the `[NoHtml]` attribute, in the browser and on the server. The site has a Content-Security-Policy (only its own scripts, no inline scripts); API responses carry `Content-Security-Policy: default-src 'none'` and `X-Content-Type-Options: nosniff`. | `Shared/Validation/NoHtmlAttribute.cs`, `wwwroot/index.html`, `Infrastructure/Security/SecurityHeadersMiddleware.cs` |
 | **SQL injection** | All database access goes through stored procedures with typed `SqlParameter`s (`CommandType.StoredProcedure`); user input is never concatenated into SQL, and the procedures use no dynamic SQL. | `Gateway/Repositories/*`, `Database/03_StoredProcedures.sql` |
 | **File size** | Dish images (chef/manager, *Menu management*) are limited to **12 MB**: checked in the browser, by the server before reading the request (`RequestSizeLimit`) and exactly on the file. | `Shared/Validation/FileUploadRules.cs`, `MenuController.UploadDishImage` |
-| **File extensions** | Only `.jpg`, `.jpeg`, `.png`, `.webp` are accepted (allow-list). The server also checks the file's binary signature, so an `.exe` renamed to `.png` is rejected. Uploaded files get a new random name and are served only from `/uploads`. | `Infrastructure/Security/ImageFileValidator.cs`, `API/Services/ImageUploadService.cs` |
+| **File extensions** | Only `.jpg`, `.jpeg`, `.png`, `.webp` are accepted (allow-list). The server also checks the file's binary signature, so an `.exe` renamed to `.png` is rejected. Uploaded files get a new random name and are served only from `/uploads`. | `Infrastructure/Security/ImageFileValidator.cs`, `Infrastructure/FileStorage/ImageUploadService.cs` |
 | **Rate limiting** | Each client (IP address) may make at most **100 API requests per minute**. Further requests are blocked until the minute ends: `429 Too Many Requests` with a `Retry-After` header. Static files (dish images) are not counted. | `Infrastructure/Security/RateLimitingSetup.cs` |
 | **CAPTCHA** | Login and registration require the Google reCAPTCHA v2 "I'm not a robot" box. The token is verified by the API with Google (`siteverify`) before the password is checked, so bots cannot try passwords or create accounts in bulk. | `Components/Captcha.razor`, `wwwroot/js/recaptcha.js`, `Gateway/Captcha/RecaptchaVerifier.cs`, `AuthController` |
-| **Steganography** | An uploaded image is never stored as received: it is decoded to pixels and rebuilt (ImageSharp). This removes data appended after the end of the image, all metadata (EXIF, XMP, IPTC, text chunks) and messages hidden in the least significant bit of each colour (those bits are randomized: invisible, at most 1/255 difference). Images larger than 6000×6000 or that cannot be decoded are rejected. | `Infrastructure/Security/ImageSanitizer.cs`, `API/Services/ImageUploadService.cs` |
+| **Steganography** | An uploaded image is never stored as received: it is decoded to pixels and rebuilt (ImageSharp). This removes data appended after the end of the image, all metadata (EXIF, XMP, IPTC, text chunks) and messages hidden in the least significant bit of each colour (those bits are randomized: invisible, at most 1/255 difference). Images larger than 6000×6000 or that cannot be decoded are rejected. | `Infrastructure/Security/ImageSanitizer.cs`, `Infrastructure/FileStorage/ImageUploadService.cs` |
 | **Security headers** | `RestaurantCarol.Web` sends `Content-Security-Policy`, `Strict-Transport-Security`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and `Cross-Origin-Opener-Policy` on every response, and hides the `Server` header (check with the Security Headers Inspector extension on https://localhost:7284). The API sends its own strict set. | `Web/SiteSecurityHeadersMiddleware.cs`, `Infrastructure/Security/SecurityHeadersMiddleware.cs` |
 | **.htaccess** | `RestaurantCarol.Web/.htaccess` and `RestaurantCarol.API/.htaccess` contain Apache `mod_rewrite` rules, loaded at startup with `AddApacheModRewrite`: hidden files (`.git`, `.env`), source code, configuration, backups and logs return **403**; in `/uploads` only images can be read. | `Web/.htaccess`, `API/.htaccess` |
 

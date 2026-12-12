@@ -1,4 +1,4 @@
-namespace RestaurantCarol.Infrastructure.Logging;
+namespace RestaurantCarol.Application.Logging;
 
 /// <summary>
 /// The users' activity log.

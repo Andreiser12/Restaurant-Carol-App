@@ -1,16 +1,22 @@
+using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
-using Microsoft.Data.SqlClient;
-using RestaurantCarol.API.Mapping;
+using RestaurantCarol.Application.Mapping;
 using RestaurantCarol.Domain.Entities;
 using RestaurantCarol.Domain.Enums;
 using RestaurantCarol.Domain.Interfaces;
-using RestaurantCarol.Infrastructure.ExceptionHandling;
-using RestaurantCarol.Infrastructure.Logging;
+using RestaurantCarol.Application.Pricing;
+using RestaurantCarol.Application.Settings;
+using RestaurantCarol.Application.Logging;
 using RestaurantCarol.Shared.DTOs.Orders;
+using RestaurantCarol.Domain.Exceptions;
 
-namespace RestaurantCarol.API.Services;
+namespace RestaurantCarol.Application.Contexts;
 
-public class OrderService
+/// <summary>
+/// Application layer: orders. Price quote, placing an order (cash on delivery or online payment with Stripe,
+/// with automatic refund when the order cannot be created), the customer's orders and the staff status changes.
+/// </summary>
+public class OrderContext
 {
     private readonly IOrderRepository _orderRepository;
     private readonly IMenuRepository _menuRepository;
@@ -23,7 +29,7 @@ public class OrderService
     /// <summary>The currency of online payments (the ISO code, in lower case, as Stripe requires).</summary>
     private const string Currency = "ron";
 
-    public OrderService(IOrderRepository orderRepository, IMenuRepository menuRepository,
+    public OrderContext(IOrderRepository orderRepository, IMenuRepository menuRepository,
                         OrderPricingCalculator pricing, OrderSettings settings,
                         IAddressRepository addressRepository, IPaymentGateway payments,
                         ILoggerFactory loggerFactory)
@@ -133,7 +139,7 @@ public class OrderService
                 userId, session.AmountTotal, orderId);
             return await GetForCustomerAsync(userId, orderId);
         }
-        catch (SqlException ex) when (ex.Number is SqlErrorCodes.UniqueIndexViolation or SqlErrorCodes.UniqueConstraintViolation)
+        catch (DuplicateEntryException ex)
         {
             // Two simultaneous confirmations: the second one hit the unique index on StripePaymentId.
             var orderId = await _orderRepository.GetOrderIdByPaymentAsync(sessionId)
@@ -189,18 +195,8 @@ public class OrderService
             Items = lines.Select(l => new OrderItem { DishId = l.Dish.Id, Quantity = l.Quantity }).ToList()
         };
 
-        try
-        {
-            order.Id = await _orderRepository.PlaceOrderAsync(order);
-        }
-        catch (SqlException ex) when (ex.Number is SqlErrorCodes.InsufficientStock or SqlErrorCodes.EmptyOrder)
-        {
-            throw new ValidationBadRequestException(ex.Message);
-        }
-        catch (SqlException ex) when (ex.Number == SqlErrorCodes.AddressNotOwned)
-        {
-            throw new ValidationBadRequestException("The selected delivery address does not exist.");
-        }
+        // Out of stock, empty order or a foreign address: the repository throws ValidationBadRequestException.
+        order.Id = await _orderRepository.PlaceOrderAsync(order);
 
         _activityLog.LogInformation("Order placed: {Code}, user {UserId}, {Total} RON, payment {Payment}",
             order.Code, userId, quote.Total, paymentId is null ? "on delivery" : "online");

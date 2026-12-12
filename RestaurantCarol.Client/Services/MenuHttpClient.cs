@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using RestaurantCarol.Shared.DTOs.Menu;
 using RestaurantCarol.Shared.Enums;
 
@@ -18,7 +17,7 @@ public class MenuHttpClient : IMenuHttpClient
         try
         {
             var url = type.HasValue ? $"api/menu/categories?type={type.Value}" : "api/menu/categories";
-            return await _httpClient.GetFromJsonAsync<List<CategoryDto>>(url) ?? new List<CategoryDto>();
+            return await _httpClient.GetEnvelopeResultAsync<List<CategoryDto>>(url) ?? new List<CategoryDto>();
         }
         catch
         {
@@ -39,7 +38,7 @@ public class MenuHttpClient : IMenuHttpClient
             }
 
             var url = "api/menu/dishes" + (query.Count > 0 ? "?" + string.Join("&", query) : "");
-            return await _httpClient.GetFromJsonAsync<List<DishDto>>(url) ?? new List<DishDto>();
+            return await _httpClient.GetEnvelopeResultAsync<List<DishDto>>(url) ?? new List<DishDto>();
         }
         catch
         {
@@ -51,7 +50,7 @@ public class MenuHttpClient : IMenuHttpClient
     {
         try
         {
-            return await _httpClient.GetFromJsonAsync<List<DishDto>>($"api/menu/dishes/popular?top={top}") ?? new List<DishDto>();
+            return await _httpClient.GetEnvelopeResultAsync<List<DishDto>>($"api/menu/dishes/popular?top={top}") ?? new List<DishDto>();
         }
         catch
         {
@@ -63,7 +62,7 @@ public class MenuHttpClient : IMenuHttpClient
     {
         try
         {
-            return await _httpClient.GetFromJsonAsync<DishDto>($"api/menu/dishes/{id}");
+            return await _httpClient.GetEnvelopeResultAsync<DishDto>($"api/menu/dishes/{id}");
         }
         catch
         {
@@ -75,7 +74,7 @@ public class MenuHttpClient : IMenuHttpClient
     {
         try
         {
-            return await _httpClient.GetFromJsonAsync<List<AllergenDto>>("api/menu/allergens") ?? new List<AllergenDto>();
+            return await _httpClient.GetEnvelopeResultAsync<List<AllergenDto>>("api/menu/allergens") ?? new List<AllergenDto>();
         }
         catch
         {

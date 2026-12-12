@@ -1,5 +1,5 @@
-using RestaurantCarol.Infrastructure.ExceptionHandling;
 using RestaurantCarol.Shared.Validation;
+using RestaurantCarol.Domain.Exceptions;
 
 namespace RestaurantCarol.Infrastructure.Security;
 

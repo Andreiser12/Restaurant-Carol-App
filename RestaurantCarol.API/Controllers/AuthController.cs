@@ -2,10 +2,11 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestaurantCarol.API.Authorization;
-using RestaurantCarol.API.Services;
+using RestaurantCarol.Application.Contexts;
 using RestaurantCarol.Domain.Interfaces;
-using RestaurantCarol.Infrastructure.Logging;
+using RestaurantCarol.Application.Logging;
 using RestaurantCarol.Shared.DTOs.Auth;
+using RestaurantCarol.Infrastructure.ResponseHandling;
 
 namespace RestaurantCarol.API.Controllers;
 
@@ -13,135 +14,117 @@ namespace RestaurantCarol.API.Controllers;
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
-    private readonly IAuthService _authService;
+    private readonly IAuthContext _authContext;
     private readonly ICaptchaVerifier _captcha;
     private readonly ILogger _activityLog;
 
-    public AuthController(IAuthService authService, ICaptchaVerifier captcha, ILoggerFactory loggerFactory)
+    public AuthController(IAuthContext authContext, ICaptchaVerifier captcha, ILoggerFactory loggerFactory)
     {
-        _authService = authService;
+        _authContext = authContext;
         _captcha = captcha;
         _activityLog = loggerFactory.CreateLogger(ActivityLog.Category);
     }
 
     /// <summary>The public reCAPTCHA key, so the page can show the "I'm not a robot" box.</summary>
     [HttpGet("captcha")]
-    public ActionResult<CaptchaConfigDto> GetCaptchaConfig() =>
-        Ok(new CaptchaConfigDto { Enabled = _captcha.IsEnabled, SiteKey = _captcha.SiteKey });
+    public ActionResult<Envelope<CaptchaConfigDto>> GetCaptchaConfig() =>
+        this.OkEnvelope(new CaptchaConfigDto { Enabled = _captcha.IsEnabled, SiteKey = _captcha.SiteKey });
 
     /// <summary>
     /// Checks the CAPTCHA before login / registration, so an automated program (bot)
     /// cannot try thousands of passwords or create accounts in bulk.
     /// </summary>
-    private async Task<IActionResult?> RejectIfCaptchaFailsAsync(string? token, string email)
+    private async Task<ObjectResult?> RejectIfCaptchaFailsAsync(string? token, string email)
     {
         if (await _captcha.VerifyAsync(token, HttpContext.Connection.RemoteIpAddress?.ToString()))
             return null;
 
         _activityLog.LogWarning("Invalid or missing CAPTCHA on {Path} for {Email}", Request.Path.Value, email);
-        return BadRequest(new AuthResponse
-        {
-            Success = false,
-            Message = "Confirm that you are not a robot (tick the reCAPTCHA box) and try again."
-        });
+        return this.ErrorEnvelope<AuthResponse>(
+            "Confirm that you are not a robot (tick the reCAPTCHA box) and try again.");
     }
 
     [HttpPost("login")]
-    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(Envelope<AuthResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Envelope<AuthResponse>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(Envelope<AuthResponse>), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
         if (!ModelState.IsValid)
-        {
-            return BadRequest(new AuthResponse
-            {
-                Success = false,
-                Message = "Invalid request payload."
-            });
-        }
+            return this.ErrorEnvelope<AuthResponse>("Invalid request payload.");
 
         if (await RejectIfCaptchaFailsAsync(request.CaptchaToken, request.Email) is { } captchaError)
             return captchaError;
 
-        var response = await _authService.LoginAsync(request);
+        var response = await _authContext.LoginAsync(request);
         if (!response.Success)
-        {
-            return Unauthorized(response);
-        }
+            return this.ErrorEnvelope<AuthResponse>(response.Message, StatusCodes.Status401Unauthorized);
 
-        return Ok(response);
+        return this.OkEnvelope(response);
     }
 
     [HttpPost("register")]
-    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(Envelope<AuthResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Envelope<AuthResponse>), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
         if (!ModelState.IsValid)
-        {
-            return BadRequest(new AuthResponse
-            {
-                Success = false,
-                Message = "Invalid form input."
-            });
-        }
+            return this.ErrorEnvelope<AuthResponse>("Invalid form input.");
 
         if (await RejectIfCaptchaFailsAsync(request.CaptchaToken, request.Email) is { } captchaError)
             return captchaError;
 
-        var response = await _authService.RegisterAsync(request);
+        var response = await _authContext.RegisterAsync(request);
         if (!response.Success)
-        {
-            return BadRequest(response);
-        }
+            return this.ErrorEnvelope<AuthResponse>(response.Message);
 
-        return Ok(response);
+        return this.OkEnvelope(response);
     }
 
     [HttpGet("me")]
     [Authorize]
-    public async Task<IActionResult> GetCurrentUser()
+    public async Task<ActionResult<Envelope<UserDto>>> GetCurrentUser()
     {
         var idClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (idClaim == null || !int.TryParse(idClaim, out var userId))
         {
-            return Unauthorized();
+            return this.ErrorEnvelope<UserDto>("The session is not valid. Please log in again.", StatusCodes.Status401Unauthorized);
         }
 
-        var user = await _authService.GetUserByIdAsync(userId);
+        var user = await _authContext.GetUserByIdAsync(userId);
         if (user == null)
         {
-            return NotFound(new { message = "User not found." });
+            return this.ErrorEnvelope<UserDto>("User not found.", StatusCodes.Status404NotFound);
         }
 
-        return Ok(user);
+        return this.OkEnvelope(user);
     }
 
     [HttpGet("customer-only")]
     [Authorize(Roles = Roles.Customer)]
     public IActionResult CustomerOnly()
     {
-        return Ok(new { message = "Access granted to Customer role!" });
+        return this.OkEnvelope("Access granted to Customer role!");
     }
 
     [HttpGet("chef-only")]
     [Authorize(Roles = Roles.Chef)]
     public IActionResult ChefOnly()
     {
-        return Ok(new { message = "Access granted to Chef role!" });
+        return this.OkEnvelope("Access granted to Chef role!");
     }
 
     [HttpGet("delivery-only")]
     [Authorize(Roles = Roles.DeliveryDriver)]
     public IActionResult DeliveryOnly()
     {
-        return Ok(new { message = "Access granted to Delivery Driver role!" });
+        return this.OkEnvelope("Access granted to Delivery Driver role!");
     }
 
     [HttpGet("manager-only")]
     [Authorize(Roles = Roles.Manager)]
     public IActionResult ManagerOnly()
     {
-        return Ok(new { message = "Access granted to Manager role!" });
+        return this.OkEnvelope("Access granted to Manager role!");
     }
 }

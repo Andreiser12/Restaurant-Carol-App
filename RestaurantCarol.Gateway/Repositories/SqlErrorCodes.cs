@@ -1,10 +1,10 @@
-namespace RestaurantCarol.API.Services;
+namespace RestaurantCarol.Gateway.Repositories;
 
 /// <summary>
 /// The SQL Server error numbers that are handled.
 /// Those from 51000 up are thrown by our procedures (THROW 51000, ...).
 /// </summary>
-public static class SqlErrorCodes
+internal static class SqlErrorCodes
 {
     // Standard SQL Server errors
     public const int ForeignKeyViolation = 547;     // a value that does not exist in the referenced table

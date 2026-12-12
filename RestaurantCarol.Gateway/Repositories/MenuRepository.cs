@@ -2,6 +2,7 @@ using System.Data;
 using Microsoft.Data.SqlClient;
 using RestaurantCarol.Domain.Entities;
 using RestaurantCarol.Domain.Enums;
+using RestaurantCarol.Domain.Exceptions;
 using RestaurantCarol.Domain.Interfaces;
 using RestaurantCarol.Gateway.Mapping;
 using RestaurantCarol.Persistence;
@@ -117,7 +118,7 @@ public class MenuRepository : BaseRepository, IMenuRepository
         var idParam = OutputInt("@dishId");
         command.Parameters.Add(idParam);
 
-        await command.ExecuteNonQueryAsync();
+        await TranslateErrorsAsync(() => command.ExecuteNonQueryAsync(), TranslateDishError);
         return (int)idParam.Value;
     }
 
@@ -133,7 +134,7 @@ public class MenuRepository : BaseRepository, IMenuRepository
         command.Parameters.Add(new SqlParameter("@photoAction", dbImagePath == null ? "remove" : "replace"));
         command.Parameters.Add(new SqlParameter("@stockQuantity", (decimal)dish.TotalStock));
 
-        await command.ExecuteNonQueryAsync();
+        await TranslateErrorsAsync(() => command.ExecuteNonQueryAsync(), TranslateDishError);
     }
 
     public async Task<string?> DeleteDishAsync(int id)
@@ -147,9 +148,24 @@ public class MenuRepository : BaseRepository, IMenuRepository
         };
         command.Parameters.Add(photoParam);
 
-        await command.ExecuteNonQueryAsync();
+        await TranslateErrorsAsync(() => command.ExecuteNonQueryAsync(), TranslateDishError);
         return photoParam.Value as string;
     }
+
+    /// <summary>Turns an SQL error of the dish procedures into an exception with a user-friendly message.</summary>
+    private static Exception? TranslateDishError(SqlException ex) => ex.Number switch
+    {
+        SqlErrorCodes.DishNotFound => new ItemNotFoundException("The dish does not exist."),
+        SqlErrorCodes.DishUsedInOrders => new ValidationBadRequestException(
+            "The dish appears in existing orders and cannot be deleted. You can set its stock to 0."),
+        SqlErrorCodes.DishUsedInMenus => new ValidationBadRequestException(
+            "The dish is part of a menu and cannot be deleted."),
+        SqlErrorCodes.ForeignKeyViolation => new ValidationBadRequestException(
+            "The category or one of the selected allergens does not exist."),
+        SqlErrorCodes.UniqueConstraintViolation or SqlErrorCodes.UniqueIndexViolation =>
+            new ValidationBadRequestException("A dish with this name already exists."),
+        _ => null
+    };
 
     public Task<List<Dish>> GetLowStockDishesAsync(int threshold) =>
         // the procedure returns all the columns of the DishDetails view

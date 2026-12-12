@@ -16,27 +16,33 @@ public class AuthHttpClient : IAuthHttpClient
         _authStateProvider = (CustomAuthStateProvider)authStateProvider;
     }
 
-    public async Task<AuthResponse> LoginAsync(LoginRequest request)
+    public Task<AuthResponse> LoginAsync(LoginRequest request) =>
+        SendAuthAsync("api/auth/login", request, "Authentication failed. Please verify your credentials.");
+
+    public Task<AuthResponse> RegisterAsync(RegisterRequest request) =>
+        SendAuthAsync("api/auth/register", request, "Registration failed.");
+
+    /// <summary>
+    /// Login and registration: on success the envelope holds the AuthResponse (with the token),
+    /// on error the envelope's errorMessage is shown on the form.
+    /// </summary>
+    private async Task<AuthResponse> SendAuthAsync(string url, object request, string defaultError)
     {
         try
         {
-            var response = await _httpClient.PostAsJsonAsync("api/auth/login", request);
+            using var response = await _httpClient.PostAsJsonAsync(url, request);
+            var envelope = await response.Content.ReadEnvelopeAsync<AuthResponse>();
 
-            if (response.IsSuccessStatusCode)
+            if (response.IsSuccessStatusCode && envelope?.Result is { Success: true } result && !string.IsNullOrEmpty(result.Token))
             {
-                var result = await response.Content.ReadFromJsonAsync<AuthResponse>();
-                if (result != null && result.Success && !string.IsNullOrEmpty(result.Token))
-                {
-                    await _authStateProvider.MarkUserAsAuthenticated(result.Token);
-                    return result;
-                }
+                await _authStateProvider.MarkUserAsAuthenticated(result.Token);
+                return result;
             }
 
-            var errorResult = await response.Content.ReadFromJsonAsync<AuthResponse>();
-            return errorResult ?? new AuthResponse
+            return new AuthResponse
             {
                 Success = false,
-                Message = "Authentication failed. Please verify your credentials."
+                Message = string.IsNullOrWhiteSpace(envelope?.ErrorMessage) ? defaultError : envelope.ErrorMessage
             };
         }
         catch (Exception ex)
@@ -49,44 +55,11 @@ public class AuthHttpClient : IAuthHttpClient
         }
     }
 
-    public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
-    {
-        try
-        {
-            var response = await _httpClient.PostAsJsonAsync("api/auth/register", request);
-
-            if (response.IsSuccessStatusCode)
-            {
-                var result = await response.Content.ReadFromJsonAsync<AuthResponse>();
-                if (result != null && result.Success && !string.IsNullOrEmpty(result.Token))
-                {
-                    await _authStateProvider.MarkUserAsAuthenticated(result.Token);
-                    return result;
-                }
-            }
-
-            var errorResult = await response.Content.ReadFromJsonAsync<AuthResponse>();
-            return errorResult ?? new AuthResponse
-            {
-                Success = false,
-                Message = "Registration failed."
-            };
-        }
-        catch (Exception ex)
-        {
-            return new AuthResponse
-            {
-                Success = false,
-                Message = $"Server connection error: {ex.Message}"
-            };
-        }
-    }
-
     public async Task<UserDto?> GetCurrentUserAsync()
     {
         try
         {
-            return await _httpClient.GetFromJsonAsync<UserDto>("api/auth/me");
+            return await _httpClient.GetEnvelopeResultAsync<UserDto>("api/auth/me");
         }
         catch
         {
@@ -98,7 +71,7 @@ public class AuthHttpClient : IAuthHttpClient
     {
         try
         {
-            return await _httpClient.GetFromJsonAsync<CaptchaConfigDto>("api/auth/captcha");
+            return await _httpClient.GetEnvelopeResultAsync<CaptchaConfigDto>("api/auth/captcha");
         }
         catch
         {

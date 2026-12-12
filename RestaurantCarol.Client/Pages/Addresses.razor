@@ -5,74 +5,77 @@
 
 <PageTitle>My addresses - Restaurant Carol</PageTitle>
 
-<PageHeader Title="My addresses" Subtitle="Where we deliver your orders">
-    <NavLinkButton Href="orders" Icon="@Icons.Material.Filled.Receipt">My orders</NavLinkButton>
-</PageHeader>
+@* Opened from the ADDRESS / ORDER STATUS panels of the menu: same background, the inside of the restaurant. *@
+<MudElement HtmlTag="div" Class="carol-interior-page">
+    <PageHeader Title="My addresses" Subtitle="Where we deliver your orders">
+        <NavLinkButton Href="orders" Icon="@Icons.Material.Filled.Receipt">My orders</NavLinkButton>
+    </PageHeader>
 
-<PagePanel MaxWidth="MaxWidth.Medium">
-    <StatusMessage @bind-Text="message" IsError="messageIsError" />
+    <PagePanel MaxWidth="MaxWidth.Medium">
+        <StatusMessage @bind-Text="message" IsError="messageIsError" />
 
-    <PanelToolbar Title="Saved addresses" />
-    @if (addresses is null)
-    {
-        <LoadingText>Loading the addresses...</LoadingText>
-    }
-    else if (addresses.Count == 0)
-    {
-        <MudText Class="carol-empty">You have no saved address. Add the first one using the form below.</MudText>
-    }
-    else
-    {
-        <MudTable T="AddressDto" Items="addresses" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm"
-                  aria-label="The default address is chosen automatically when you order" Class="carol-table"
-                  RowClassFunc="@((a, _) => a.Id == editingId ? "carol-row-selected" : "")">
-            <HeaderContent>
-                <MudTh>Address</MudTh>
-                <MudTh>Default</MudTh>
-                <MudTh>Actions</MudTh>
-            </HeaderContent>
-            <RowTemplate Context="address">
-                <MudTd DataLabel="Address">@address.Text</MudTd>
-                <MudTd DataLabel="Default">
-                    @if (address.IsDefault)
+        <PanelToolbar Title="Saved addresses" />
+        @if (addresses is null)
+        {
+            <LoadingText>Loading the addresses...</LoadingText>
+        }
+        else if (addresses.Count == 0)
+        {
+            <MudText Class="carol-empty">You have no saved address. Add the first one using the form below.</MudText>
+        }
+        else
+        {
+            <MudTable T="AddressDto" Items="addresses" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm"
+                      aria-label="The default address is chosen automatically when you order" Class="carol-table"
+                      RowClassFunc="@((a, _) => a.Id == editingId ? "carol-row-selected" : "")">
+                <HeaderContent>
+                    <MudTh>Address</MudTh>
+                    <MudTh>Default</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate Context="address">
+                    <MudTd DataLabel="Address">@address.Text</MudTd>
+                    <MudTd DataLabel="Default">
+                        @if (address.IsDefault)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Success">Default</MudChip>
+                        }
+                        else
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => SetDefaultAsync(address)">Make default</MudButton>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Actions">
+                        <MudStack Row="true" Spacing="1">
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => StartEdit(address)">Edit</MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => DeleteAsync(address)">Delete</MudButton>
+                        </MudStack>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+
+        <MudDivider Class="my-6" />
+        <PanelToolbar Title="@(editingId is null ? "Add an address" : "Edit the address")" />
+        <EditForm Model="form" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="form.Text" For="() => form.Text" Label="Full address" Lines="3" Immediate="true"
+                              Placeholder="Street, number, building, entrance, apartment, city" Variant="Variant.Outlined" />
+                <MudCheckBox @bind-Value="form.IsDefault" Color="Color.Primary" Label="Use as the default address" />
+                <MudStack Row="true" Spacing="2">
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="isSaving">
+                        @(editingId is null ? "Add the address" : "Save the changes")
+                    </MudButton>
+                    @if (editingId is not null)
                     {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Success">Default</MudChip>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CancelEdit">Cancel</MudButton>
                     }
-                    else
-                    {
-                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => SetDefaultAsync(address)">Make default</MudButton>
-                    }
-                </MudTd>
-                <MudTd DataLabel="Actions">
-                    <MudStack Row="true" Spacing="1">
-                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => StartEdit(address)">Edit</MudButton>
-                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => DeleteAsync(address)">Delete</MudButton>
-                    </MudStack>
-                </MudTd>
-            </RowTemplate>
-        </MudTable>
-    }
-
-    <MudDivider Class="my-6" />
-    <PanelToolbar Title="@(editingId is null ? "Add an address" : "Edit the address")" />
-    <EditForm Model="form" OnValidSubmit="SaveAsync">
-        <DataAnnotationsValidator />
-        <MudStack Spacing="3">
-            <MudTextField @bind-Value="form.Text" For="() => form.Text" Label="Full address" Lines="3" Immediate="true"
-                          Placeholder="Street, number, building, entrance, apartment, city" Variant="Variant.Outlined" />
-            <MudCheckBox @bind-Value="form.IsDefault" Color="Color.Primary" Label="Use as the default address" />
-            <MudStack Row="true" Spacing="2">
-                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="isSaving">
-                    @(editingId is null ? "Add the address" : "Save the changes")
-                </MudButton>
-                @if (editingId is not null)
-                {
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CancelEdit">Cancel</MudButton>
-                }
+                </MudStack>
             </MudStack>
-        </MudStack>
-    </EditForm>
-</PagePanel>
+        </EditForm>
+    </PagePanel>
+</MudElement>
 
 @code {
     private List<AddressDto>? addresses;
