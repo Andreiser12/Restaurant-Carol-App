@@ -16,6 +16,9 @@
         <img src="images/carol_logo.png" alt="Carol Logo Right" class="restaurant-logo" />
     </header>
 
+    <!-- Carusel cu cateva preparate din meniu -->
+    <ImageCarousel Slides="slides" Label="Preparate din meniul Carol" />
+
     <!-- Center Card with Menu Actions -->
     <div class="carol-card">
         <button class="btn-carol-gold" @onclick='() => Navigation.NavigateTo("/menu")'>
@@ -40,6 +43,15 @@
 
 @code {
     [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private readonly List<ImageCarousel.CarouselSlide> slides = new()
+    {
+        new("images/pizzacarol.png", "Pizza Carol", "Reteta casei, coapta pe loc"),
+        new("images/mixgrill.png", "Mix Grill", "Pentru pofte mari"),
+        new("images/salatacaesar.png", "Salata Caesar", "Proaspata, cu pui la gratar"),
+        new("images/ciorbadeburta.png", "Ciorba de burta", "Traditie romaneasca"),
+        new("images/tiramisu.png", "Tiramisu", "Desertul perfect")
+    };
 
     private async Task HandleContactClick()
     {

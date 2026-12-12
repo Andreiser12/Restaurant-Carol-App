@@ -1,0 +1,46 @@
+# Integrare continua: la fiecare push si pull request pe main se compileaza
+# aplicatia web (API + client Blazor) si se ruleaza testele unitare.
+# Proiectul WPF nu este inclus: el se poate compila doar pe Windows.
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descarca codul
+        uses: actions/checkout@v4
+
+      - name: Instaleaza .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restaurare pachete
+        run: |
+          dotnet restore RestaurantCarol.API/RestaurantCarol.API.csproj
+          dotnet restore RestaurantCarol.Client/RestaurantCarol.Client.csproj
+          dotnet restore RestaurantCarol.Tests/RestaurantCarol.Tests.csproj
+
+      - name: Build API
+        run: dotnet build RestaurantCarol.API/RestaurantCarol.API.csproj -c Release --no-restore
+
+      - name: Build client Blazor
+        run: dotnet build RestaurantCarol.Client/RestaurantCarol.Client.csproj -c Release --no-restore
+
+      - name: Teste unitare
+        run: dotnet test RestaurantCarol.Tests/RestaurantCarol.Tests.csproj -c Release --no-restore --logger "trx;LogFileName=rezultate-teste.trx" --results-directory TestResults
+
+      - name: Publica rezultatele testelor
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rezultate-teste
+          path: TestResults

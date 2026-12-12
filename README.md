@@ -76,3 +76,13 @@ Back it up, then run `05_MigrareBazaExistenta.sql`, followed by `02_TipuriTabel.
 3. Update the connection string `RestaurantDB` in `RestaurantCarol.API/appsettings.json` (and `RestaurantCarol.WPF/App.config`) with your SQL Server instance name.
 4. The JWT signing key for development is in `RestaurantCarol.API/appsettings.Development.json`. For any other environment set `Jwt__Key` (at least 32 characters) as an environment variable or user secret; the API refuses to start without it.
 5. Set multiple startup projects in Visual Studio: `RestaurantCarol.API` and `RestaurantCarol.Client`, then press F5. The client expects the API at `http://localhost:5248/` (setting `ApiBaseUrl`).
+
+## Tests and CI
+
+`RestaurantCarol.Tests` (xUnit) covers the order pricing rules (`OrderPricingCalculator`), the shopping cart (`CartService`) and the mapping of exceptions to HTTP status codes (`ExceptionHandlingMiddleware`). Run them with:
+
+```
+dotnet test RestaurantCarol.Tests
+```
+
+The GitHub Actions workflow `.github/workflows/ci.yml` builds the API and the Blazor client and runs the tests on every push and pull request to `main`.

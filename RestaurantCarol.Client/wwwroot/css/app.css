@@ -1270,3 +1270,29 @@ button.btn-gold-action:disabled { opacity: 0.6; cursor: not-allowed; }
 
 /* Codul comenzii ramane pe un singur rand */
 .order-code { white-space: nowrap; }
+
+/* ---------- Animatii de intrare pe pagina de start ---------- */
+.restaurant-header {
+    animation: carol-fade-down 0.8s ease-out both;
+}
+
+.carol-card {
+    animation: carol-fade-up 0.8s ease-out 0.2s both;
+}
+
+@keyframes carol-fade-down {
+    from { opacity: 0; transform: translateY(-24px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes carol-fade-up {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .restaurant-header,
+    .carol-card {
+        animation: none;
+    }
+}

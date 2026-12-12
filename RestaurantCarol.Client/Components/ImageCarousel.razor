@@ -1,0 +1,104 @@
+@implements IDisposable
+
+@* Carusel de imagini (slideshow): trece singur la urmatoarea imagine la cateva secunde,
+   se opreste cand mouse-ul e deasupra si poate fi controlat cu butoanele / punctele. *@
+
+<section class="carousel" aria-roledescription="carousel" aria-label="@Label"
+         @onpointerenter="Pause" @onpointerleave="Resume">
+
+    <div class="carousel-viewport">
+        @for (int i = 0; i < Slides.Count; i++)
+        {
+            var slide = Slides[i];
+            var isActive = i == currentIndex;
+            <figure class="carousel-slide @(isActive ? "active" : "")"
+                    aria-hidden="@(isActive ? "false" : "true")"
+                    aria-roledescription="slide"
+                    aria-label="@($"{i + 1} din {Slides.Count}")">
+                <img src="@slide.ImageUrl" alt="@slide.Title" loading="@(i == 0 ? "eager" : "lazy")" />
+                @if (isActive)
+                {
+                    @* @key forteaza recrearea elementului, deci animatia textului porneste din nou la fiecare slide *@
+                    <figcaption class="carousel-caption" @key="currentIndex">
+                        <h3>@slide.Title</h3>
+                        @if (!string.IsNullOrEmpty(slide.Subtitle))
+                        {
+                            <p>@slide.Subtitle</p>
+                        }
+                    </figcaption>
+                }
+            </figure>
+        }
+    </div>
+
+    @if (Slides.Count > 1)
+    {
+        <button type="button" class="carousel-arrow prev" @onclick="Previous" aria-label="Imaginea anterioara">&#10094;</button>
+        <button type="button" class="carousel-arrow next" @onclick="Next" aria-label="Imaginea urmatoare">&#10095;</button>
+
+        <div class="carousel-dots">
+            @for (int i = 0; i < Slides.Count; i++)
+            {
+                var index = i;
+                <button type="button"
+                        class="carousel-dot @(index == currentIndex ? "active" : "")"
+                        aria-label="@($"Mergi la imaginea {index + 1}")"
+                        aria-current="@(index == currentIndex ? "true" : "false")"
+                        @onclick="() => GoTo(index)"></button>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    public record CarouselSlide(string ImageUrl, string Title, string? Subtitle = null);
+
+    [Parameter, EditorRequired] public List<CarouselSlide> Slides { get; set; } = new();
+    [Parameter] public string Label { get; set; } = "Galerie de imagini";
+
+    /// <summary>Cat timp ramane afisata o imagine, in milisecunde.</summary>
+    [Parameter] public int IntervalMs { get; set; } = 4000;
+
+    private int currentIndex;
+    private bool paused;
+    private System.Threading.Timer? timer;
+
+    protected override void OnInitialized()
+    {
+        if (Slides.Count > 1)
+            timer = new System.Threading.Timer(OnTick, null, IntervalMs, IntervalMs);
+    }
+
+    private void OnTick(object? _)
+    {
+        if (paused) return;
+        // Timerul ruleaza pe alt "fir": InvokeAsync revine pe contextul componentei inainte de redesenare.
+        InvokeAsync(() =>
+        {
+            currentIndex = (currentIndex + 1) % Slides.Count;
+            StateHasChanged();
+        });
+    }
+
+    private void Next() => GoTo((currentIndex + 1) % Slides.Count);
+
+    private void Previous() => GoTo((currentIndex - 1 + Slides.Count) % Slides.Count);
+
+    private void GoTo(int index)
+    {
+        currentIndex = index;
+        // Dupa o alegere manuala, numaratoarea reincepe, ca imaginea sa nu se schimbe imediat.
+        timer?.Change(IntervalMs, IntervalMs);
+    }
+
+    // Doar mouse-ul opreste caruselul: pe telefon un tap ar declansa "enter" fara "leave",
+    // iar caruselul ar ramane oprit definitiv.
+    private void Pause(PointerEventArgs e)
+    {
+        if (e.PointerType == "mouse") paused = true;
+    }
+
+    private void Resume(PointerEventArgs e) => paused = false;
+
+    public void Dispose() => timer?.Dispose();
+}
