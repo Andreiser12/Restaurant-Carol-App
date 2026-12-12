@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestaurantCarol.API.Authorization;
@@ -5,6 +6,7 @@ using RestaurantCarol.API.Mapping;
 using RestaurantCarol.API.Services;
 using RestaurantCarol.Domain.Interfaces;
 using RestaurantCarol.Shared.DTOs.Menu;
+using RestaurantCarol.Shared.Validation;
 using SharedEnums = RestaurantCarol.Shared.Enums;
 
 namespace RestaurantCarol.API.Controllers;
@@ -16,12 +18,15 @@ public class MenuController : ControllerBase
     private readonly IMenuRepository _menuRepository;
     private readonly DishService _dishService;
     private readonly OrderSettings _orderSettings;
+    private readonly ImageUploadService _imageUploadService;
 
-    public MenuController(IMenuRepository menuRepository, DishService dishService, OrderSettings orderSettings)
+    public MenuController(IMenuRepository menuRepository, DishService dishService, OrderSettings orderSettings,
+                          ImageUploadService imageUploadService)
     {
         _menuRepository = menuRepository;
         _dishService = dishService;
         _orderSettings = orderSettings;
+        _imageUploadService = imageUploadService;
     }
 
     // ---------------------------------------------------------------- public (oricine, si oaspeti)
@@ -51,7 +56,7 @@ public class MenuController : ControllerBase
         }
 
         var dishes = await _menuRepository.GetDishesAsync(categoryId, search, excludedIds);
-        return Ok(dishes.Select(DtoMapper.ToDto).ToList());
+        return Ok(dishes.Select(ToDto).ToList());
     }
 
     [HttpGet("dishes/popular")]
@@ -59,7 +64,7 @@ public class MenuController : ControllerBase
     {
         top = Math.Clamp(top, 1, 20);
         var dishes = await _menuRepository.GetPopularDishesAsync(top);
-        return Ok(dishes.Select(DtoMapper.ToDto).ToList());
+        return Ok(dishes.Select(ToDto).ToList());
     }
 
     [HttpGet("dishes/{id:int}")]
@@ -68,7 +73,7 @@ public class MenuController : ControllerBase
         var dish = await _menuRepository.GetDishByIdAsync(id);
         if (dish == null)
             return NotFound(new { message = "Preparatul nu exista." });
-        return Ok(DtoMapper.ToDto(dish));
+        return Ok(ToDto(dish));
     }
 
     [HttpGet("allergens")]
@@ -86,7 +91,7 @@ public class MenuController : ControllerBase
     {
         // [ApiController] verifica automat atributele de validare din DishUpsertRequest
         // si raspunde cu 400 daca datele nu sunt valide, inainte sa se ajunga aici.
-        var dish = await _dishService.AddAsync(request);
+        var dish = WithImageUrl(await _dishService.AddAsync(request));
         return CreatedAtAction(nameof(GetDishById), new { id = dish.Id }, dish);
     }
 
@@ -94,7 +99,7 @@ public class MenuController : ControllerBase
     [Authorize(Roles = Roles.Kitchen)]
     public async Task<ActionResult<DishDto>> UpdateDish(int id, [FromBody] DishUpsertRequest request)
     {
-        return Ok(await _dishService.UpdateAsync(id, request));
+        return Ok(WithImageUrl(await _dishService.UpdateAsync(id, request)));
     }
 
     [HttpDelete("dishes/{id:int}")]
@@ -110,6 +115,45 @@ public class MenuController : ControllerBase
     public async Task<ActionResult<List<DishDto>>> GetLowStock([FromQuery] int? threshold = null)
     {
         var dishes = await _menuRepository.GetLowStockDishesAsync(threshold ?? _orderSettings.LowStockThreshold);
-        return Ok(dishes.Select(DtoMapper.ToDto).ToList());
+        return Ok(dishes.Select(ToDto).ToList());
     }
+
+    /// <summary>
+    /// Incarcarea unei imagini pentru un preparat. Raspunsul contine numele fisierului salvat,
+    /// care se trimite apoi in campul ImageFileName la adaugarea / modificarea preparatului.
+    /// Limita de marime e verificata de doua ori: de server, inainte de citirea cererii
+    /// (RequestSizeLimit, cu putin spatiu pentru restul formularului), si exact, pe fisier, in ImageFileValidator.
+    /// </summary>
+    [HttpPost("dishes/image")]
+    [Authorize(Roles = Roles.Kitchen)]
+    [RequestSizeLimit(FileUploadRules.MaxFileSizeBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = FileUploadRules.MaxFileSizeBytes + 1024 * 1024)]
+    public async Task<ActionResult<ImageUploadResult>> UploadDishImage(IFormFile? file)
+    {
+        var uploadedBy = User.FindFirstValue(ClaimTypes.Email) ?? "?";
+        var storedName = await _imageUploadService.SaveDishImageAsync(file, uploadedBy);
+        return Ok(new ImageUploadResult
+        {
+            FileName = storedName,
+            Url = AbsoluteUrl($"{ImageUploadService.FolderName}/{storedName}")
+        });
+    }
+
+    // ---------------------------------------------------------------- imagini
+
+    private DishDto ToDto(Domain.Entities.Dish dish) => WithImageUrl(DtoMapper.ToDto(dish));
+
+    /// <summary>
+    /// Imaginile incarcate sunt servite de API (alt server decat site-ul Blazor),
+    /// deci site-ul are nevoie de adresa lor completa, nu de una relativa.
+    /// </summary>
+    private DishDto WithImageUrl(DishDto dish)
+    {
+        if (dish.ImagePath?.StartsWith(ImageUploadService.FolderName + "/", StringComparison.OrdinalIgnoreCase) == true)
+            dish.ImagePath = AbsoluteUrl(dish.ImagePath);
+        return dish;
+    }
+
+    private string AbsoluteUrl(string relativePath) =>
+        $"{Request.Scheme}://{Request.Host}{Request.PathBase}/{relativePath}";
 }

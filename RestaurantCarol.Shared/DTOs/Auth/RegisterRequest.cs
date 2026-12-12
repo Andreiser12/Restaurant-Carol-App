@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using RestaurantCarol.Shared.Validation;
 
 namespace RestaurantCarol.Shared.DTOs.Auth;
 
@@ -11,10 +12,12 @@ public class RegisterRequest
 {
     [Required(ErrorMessage = "First name is required.")]
     [StringLength(50, ErrorMessage = "First name cannot exceed 50 characters.")]
+    [NoHtml(ErrorMessage = "First name cannot contain < or >.")]
     public string FirstName { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Last name is required.")]
     [StringLength(50, ErrorMessage = "Last name cannot exceed 50 characters.")]
+    [NoHtml(ErrorMessage = "Last name cannot contain < or >.")]
     public string LastName { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Email is required.")]

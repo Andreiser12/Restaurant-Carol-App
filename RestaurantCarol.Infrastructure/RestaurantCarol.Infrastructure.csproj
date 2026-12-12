@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\RestaurantCarol.Domain\RestaurantCarol.Domain.csproj" />
+    <ProjectReference Include="..\RestaurantCarol.Shared\RestaurantCarol.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>

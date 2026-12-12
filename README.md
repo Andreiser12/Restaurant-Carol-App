@@ -111,3 +111,15 @@ The workflow `.github/workflows/deploy-pages.yml` publishes the Blazor client to
 
 `index.html` has a description, keywords, canonical address and Open Graph tags; `robots.txt` and `sitemap.xml` are in `wwwroot`. Check the score with Chrome DevTools → Lighthouse → category SEO.
 
+## Security
+
+| Threat | Protection | Where |
+|---|---|---|
+| **CSRF** | The JWT travels in the `Authorization` header, never in a cookie, so a foreign site cannot make the browser send it. In addition, every modifying request (POST/PUT/PATCH/DELETE) must come from an allowed origin (`Origin`/`Referer` check), and CORS only allows the listed sites (`Cors:AllowedOrigins`). | `Infrastructure/Security/CsrfProtectionMiddleware.cs`, `Program.cs` |
+| **XSS** | Blazor HTML-encodes all displayed text (the project never renders raw HTML). Free-text inputs (names, addresses, dish name and description) reject `<` and `>` with the `[NoHtml]` attribute, in the browser and on the server. The site has a Content-Security-Policy (only its own scripts, no inline scripts); API responses carry `Content-Security-Policy: default-src 'none'` and `X-Content-Type-Options: nosniff`. | `Shared/Validation/NoHtmlAttribute.cs`, `wwwroot/index.html`, `Infrastructure/Security/SecurityHeadersMiddleware.cs` |
+| **SQL injection** | All database access goes through stored procedures with typed `SqlParameter`s (`CommandType.StoredProcedure`); user input is never concatenated into SQL, and the procedures use no dynamic SQL. | `Gateway/Repositories/*`, `Database/03_ProceduriStocate.sql` |
+| **File size** | Dish images (chef/manager, *Gestionare meniu*) are limited to **12 MB**: checked in the browser, by the server before reading the request (`RequestSizeLimit`) and exactly on the file. | `Shared/Validation/FileUploadRules.cs`, `MenuController.UploadDishImage` |
+| **File extensions** | Only `.jpg`, `.jpeg`, `.png`, `.webp` are accepted (allow-list). The server also checks the file's binary signature, so an `.exe` renamed to `.png` is rejected. Uploaded files get a new random name and are served only from `/uploads`. | `Infrastructure/Security/ImageFileValidator.cs`, `API/Services/ImageUploadService.cs` |
+
+Rejected uploads and blocked CSRF attempts are also written to the activity log. The tests in `RestaurantCarol.Tests/SecurityTests.cs` cover these rules.
+

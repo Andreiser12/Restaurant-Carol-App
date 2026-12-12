@@ -30,6 +30,10 @@ public abstract class ApiClientBase
     protected Task<ApiResult<T>> PostAsync<T>(string url, object? body = null) =>
         SendAsync<T>(() => body is null ? Http.PostAsync(url, null) : Http.PostAsJsonAsync(url, body));
 
+    /// <summary>Trimite un continut gata construit (ex: formular multipart cu un fisier).</summary>
+    protected Task<ApiResult<T>> PostContentAsync<T>(string url, HttpContent content) =>
+        SendAsync<T>(() => Http.PostAsync(url, content));
+
     protected Task<ApiResult<T>> PutAsync<T>(string url, object? body = null) =>
         SendAsync<T>(() => body is null ? Http.PutAsync(url, null) : Http.PutAsJsonAsync(url, body));
 

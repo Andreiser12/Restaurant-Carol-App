@@ -13,4 +13,5 @@ public interface IDishAdminHttpClient
     Task<ApiResult<DishDto>> UpdateDishAsync(int dishId, DishUpsertRequest request);
     Task<ApiResult<object>> DeleteDishAsync(int dishId);
     Task<ApiResult<List<DishDto>>> GetLowStockDishesAsync();
+    Task<ApiResult<ImageUploadResult>> UploadImageAsync(Stream content, string fileName, string contentType);
 }

@@ -34,6 +34,14 @@ public class ExceptionHandlingMiddleware
         {
             await WriteErrorAsync(context, StatusCodes.Status400BadRequest, ex.Message);
         }
+        catch (Microsoft.AspNetCore.Http.BadHttpRequestException ex)
+        {
+            // Cerere respinsa de server inainte de controller, ex: corpul depaseste RequestSizeLimit (413).
+            var message = ex.StatusCode == StatusCodes.Status413PayloadTooLarge
+                ? "Fisierul trimis este prea mare. Dimensiunea maxima permisa este 12 MB."
+                : "Cererea nu este valida.";
+            await WriteErrorAsync(context, ex.StatusCode, message);
+        }
         catch (Exception ex)
         {
             // Detaliile tehnice raman in log; clientul primeste un mesaj generic,

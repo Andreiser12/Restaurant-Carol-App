@@ -48,6 +48,8 @@ bld/
 [Ll]ogs/
 # DTO-urile pentru jurnalul de activitate sunt cod, nu fisiere de log
 !RestaurantCarol.Shared/DTOs/Logs/
+# Imaginile incarcate de utilizatori pe server (nu fac parte din cod)
+RestaurantCarol.API/wwwroot/uploads/
 
 # Build results on 'Bin' directories
 **/[Bb]in/*

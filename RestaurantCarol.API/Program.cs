@@ -9,6 +9,7 @@ using RestaurantCarol.Gateway.Repositories;
 using RestaurantCarol.Infrastructure;
 using RestaurantCarol.Infrastructure.ExceptionHandling;
 using RestaurantCarol.Infrastructure.Logging;
+using RestaurantCarol.Infrastructure.Security;
 using RestaurantCarol.Persistence;
 using Serilog;
 using Serilog.Events;
@@ -106,13 +107,18 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<DishService>();
 builder.Services.AddScoped<AddressService>();
 builder.Services.AddScoped<OrderService>();
+builder.Services.AddScoped<ImageUploadService>();
 
-// CORS: browserul permite site-ului Blazor (alt port = alta "origine") sa apeleze API-ul
+// CORS: browserul permite site-ului Blazor (alt port = alta "origine") sa apeleze API-ul.
+// Doar site-urile din lista (Cors:AllowedOrigins), nu oricare: un site strain nu poate citi
+// raspunsurile API-ului. Aceeasi lista e folosita si de protectia CSRF.
+var allowedOrigins = new AllowedOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>());
+builder.Services.AddSingleton(allowedOrigins);
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowBlazorClient", policy =>
     {
-        policy.AllowAnyOrigin()
+        policy.WithOrigins(allowedOrigins.Origins.ToArray())
               .AllowAnyHeader()
               .AllowAnyMethod();
     });
@@ -158,7 +164,23 @@ var app = builder.Build();
 // ---------------------------------------------------------------------------
 // Pipeline-ul HTTP: ordinea conteaza, fiecare cerere trece prin verigi in ordine.
 // ---------------------------------------------------------------------------
+app.UseMiddleware<SecurityHeadersMiddleware>(); // antete de securitate pe orice raspuns, inclusiv erori
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts(); // browserul va folosi doar HTTPS pentru API
+}
+
+// Imaginile incarcate (wwwroot/uploads) sunt servite ca fisiere statice, la adresa /uploads/...
+// Doar acest folder este expus (nu tot proiectul), iar extensiile sunt deja filtrate la incarcare.
+var uploadsFolder = Path.Combine(app.Environment.ContentRootPath, "wwwroot", ImageUploadService.FolderName);
+Directory.CreateDirectory(uploadsFolder);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadsFolder),
+    RequestPath = "/" + ImageUploadService.FolderName
+});
 
 if (app.Environment.IsDevelopment())
 {
@@ -170,6 +192,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("AllowBlazorClient");
+app.UseMiddleware<CsrfProtectionMiddleware>(); // blocheaza cererile de modificare venite de pe alte site-uri
 
 app.UseAuthentication(); // cine esti? (citeste si verifica tokenul)
 app.UseMiddleware<UserActivityMiddleware>(); // jurnalul de activitate (dupa autentificare: stim cine e)

@@ -99,7 +99,11 @@ public class DishService
         Proteins = request.Proteins,
         Salt = request.Salt,
         CategoryId = request.CategoryId,
-        ImagePath = string.IsNullOrWhiteSpace(request.ImageFileName) ? null : "images/" + request.ImageFileName,
+        ImagePath = string.IsNullOrWhiteSpace(request.ImageFileName) ? null
+            // imaginile incarcate stau pe server (wwwroot/uploads), celelalte in folderul images al site-ului
+            : request.ImageFileName.StartsWith(ImageUploadService.FilePrefix, StringComparison.OrdinalIgnoreCase)
+                ? $"{ImageUploadService.FolderName}/{request.ImageFileName}"
+                : "images/" + request.ImageFileName,
         AllergenIds = request.AllergenIds.Distinct().ToList()
     };
 

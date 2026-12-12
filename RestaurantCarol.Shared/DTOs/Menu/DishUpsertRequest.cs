@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using RestaurantCarol.Shared.Validation;
 
 namespace RestaurantCarol.Shared.DTOs.Menu;
 
@@ -10,6 +11,7 @@ public class DishUpsertRequest
 {
     [Required(ErrorMessage = "Denumirea este obligatorie.")]
     [StringLength(200, ErrorMessage = "Denumirea poate avea maxim 200 de caractere.")]
+    [NoHtml(ErrorMessage = "Denumirea nu poate contine caracterele < sau >.")]
     public string Name { get; set; } = string.Empty;
 
     [Range(0.01, 100000, ErrorMessage = "Pretul trebuie sa fie intre 0.01 si 100000 lei.")]
@@ -22,6 +24,7 @@ public class DishUpsertRequest
     public int TotalStock { get; set; }
 
     [StringLength(2000, ErrorMessage = "Descrierea poate avea maxim 2000 de caractere.")]
+    [NoHtml(ErrorMessage = "Descrierea nu poate contine caracterele < sau >.")]
     public string? Description { get; set; }
 
     [Range(0, 100000, ErrorMessage = "Caloriile nu pot fi negative.")]
@@ -43,7 +46,8 @@ public class DishUpsertRequest
     public int CategoryId { get; set; }
 
     /// <summary>
-    /// Numele unei imagini din folderul images (ex: "pizza.png") sau null.
+    /// Numele unei imagini din folderul images (ex: "pizza.png"), al unei imagini incarcate
+    /// (ex: "upload-3f2a....png", intors de POST api/menu/dishes/image) sau null.
     /// Expresia regulata accepta doar un nume simplu de fisier: fara "/" sau "..",
     /// deci nu se poate indica un fisier din alt folder.
     /// </summary>

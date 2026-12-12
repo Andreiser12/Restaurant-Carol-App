@@ -68,9 +68,23 @@
                         }
                     </div>
                     <div class="carol-form-group">
-                        <label class="carol-form-label" for="dish-image">Imagine (fisier din folderul images)</label>
+                        <label class="carol-form-label" for="dish-image-upload">Imagine</label>
+                        <InputFile id="dish-image-upload" class="carol-input" accept="@FileUploadRules.AcceptAttribute"
+                                   OnChange="UploadImageAsync" disabled="@isUploading" />
+                        <small class="carol-hint">
+                            @(isUploading ? "Se incarca imaginea..." : $"JPG, PNG sau WEBP, maxim {FileUploadRules.MaxFileSizeMegabytes} MB.")
+                        </small>
+                        @if (uploadError is not null)
+                        {
+                            <span class="validation-message" role="alert">@uploadError</span>
+                        }
+                        <label class="carol-form-label" for="dish-image">sau numele unei imagini din folderul images</label>
                         <InputTextLive id="dish-image" class="carol-input" @bind-Value="form.ImageFileName" placeholder="ex: pizzacarol.png" />
                         <ValidationMessage For="() => form.ImageFileName" />
+                        @if (!string.IsNullOrEmpty(uploadPreviewUrl))
+                        {
+                            <img src="@uploadPreviewUrl" alt="Previzualizarea imaginii incarcate" class="upload-preview" />
+                        }
                     </div>
                 </div>
 
@@ -217,6 +231,9 @@
     private int? editingId;
     private string? editingName;
     private bool isSaving;
+    private bool isUploading;
+    private string? uploadError;
+    private string? uploadPreviewUrl;
 
     private string filter = string.Empty;
     private string? message;
@@ -292,6 +309,8 @@
     private void CloseForm()
     {
         showForm = false;
+        uploadError = null;
+        uploadPreviewUrl = null;
         editingId = null;
         editingName = null;
     }
@@ -337,6 +356,45 @@
         if (editingId == dish.Id) CloseForm();
         ShowMessage($"Preparatul \"{dish.Name}\" a fost sters.", false);
         await LoadDishesAsync();
+    }
+
+    /// <summary>
+    /// Verificarea din browser e doar pentru un raspuns rapid; serverul repeta verificarile
+    /// (dimensiune, extensie si continutul real al fisierului) si are ultimul cuvant.
+    /// </summary>
+    private async Task UploadImageAsync(InputFileChangeEventArgs e)
+    {
+        uploadError = null;
+        var file = e.File;
+
+        if (!FileUploadRules.IsAllowedExtension(file.Name))
+        {
+            uploadError = $"Tipul de fisier nu este permis. Alege: {string.Join(", ", FileUploadRules.AllowedExtensions)}.";
+            return;
+        }
+        if (file.Size > FileUploadRules.MaxFileSizeBytes)
+        {
+            uploadError = $"Fisierul are {file.Size / (1024.0 * 1024.0):0.#} MB. Maximul permis este {FileUploadRules.MaxFileSizeMegabytes} MB.";
+            return;
+        }
+
+        isUploading = true;
+        try
+        {
+            await using var stream = file.OpenReadStream(FileUploadRules.MaxFileSizeBytes);
+            var result = await DishAdminClient.UploadImageAsync(stream, file.Name, file.ContentType);
+            if (!result.Success || result.Data is null)
+            {
+                uploadError = result.Error;
+                return;
+            }
+            form.ImageFileName = result.Data.FileName;
+            uploadPreviewUrl = result.Data.Url;
+        }
+        finally
+        {
+            isUploading = false;
+        }
     }
 
     private void ShowMessage(string? text, bool isError)

@@ -18,4 +18,14 @@ public class DishAdminHttpClient : ApiClientBase, IDishAdminHttpClient
 
     public Task<ApiResult<List<DishDto>>> GetLowStockDishesAsync() =>
         GetAsync<List<DishDto>>("api/menu/dishes/low-stock");
+
+    public async Task<ApiResult<ImageUploadResult>> UploadImageAsync(Stream content, string fileName, string contentType)
+    {
+        using var form = new MultipartFormDataContent();
+        var file = new StreamContent(content);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+            string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType);
+        form.Add(file, "file", fileName);
+        return await PostContentAsync<ImageUploadResult>("api/menu/dishes/image", form);
+    }
 }
