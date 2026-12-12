@@ -1,0 +1,54 @@
+@*
+    Butoanele de schimbare a starii unei comenzi pentru personal.
+    Arata doar pasul urmator permis (aceleasi reguli ca pe server, in OrderService):
+      Inregistrata -> Se pregateste -> A plecat la client ; Anulare doar pentru manager.
+    Serverul verifica oricum tranzitia: daca cineva trimite manual o cerere nepermisa, primeste 400.
+*@
+@inject IOrderHttpClient OrderClient
+@inject IJSRuntime JS
+
+@switch (Order.Status)
+{
+    case OrderStatus.Registered:
+        <button type="button" class="btn-table btn-table-gold" disabled="@isBusy"
+                @onclick="() => ChangeAsync(OrderStatus.Preparing)">Incepe pregatirea</button>
+        break;
+    case OrderStatus.Preparing:
+        <button type="button" class="btn-table btn-table-gold" disabled="@isBusy"
+                @onclick="() => ChangeAsync(OrderStatus.OutForDelivery)">Trimite la livrare</button>
+        break;
+}
+@if (IsManager && Order.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled))
+{
+    <button type="button" class="btn-table btn-table-danger" disabled="@isBusy"
+            @onclick="() => ChangeAsync(OrderStatus.Cancelled)">Anuleaza</button>
+}
+
+@code {
+    [Parameter, EditorRequired] public OrderDto Order { get; set; } = default!;
+    [Parameter] public bool IsManager { get; set; }
+
+    /// <summary>Apelat cu mesajul de succes; pagina reincarca lista.</summary>
+    [Parameter] public EventCallback<string> OnChanged { get; set; }
+
+    /// <summary>Apelat cu mesajul de eroare primit de la server.</summary>
+    [Parameter] public EventCallback<string> OnError { get; set; }
+
+    private bool isBusy;
+
+    private async Task ChangeAsync(OrderStatus newStatus)
+    {
+        if (newStatus == OrderStatus.Cancelled &&
+            !await JS.InvokeAsync<bool>("confirm", $"Anulezi comanda {Order.Code}? Clientul va vedea comanda ca anulata."))
+            return;
+
+        isBusy = true;
+        var result = await OrderClient.ChangeStatusAsync(Order.Id, newStatus);
+        isBusy = false;
+
+        if (result.Success)
+            await OnChanged.InvokeAsync($"Comanda {Order.Code}: {newStatus.ToDisplayText()}.");
+        else
+            await OnError.InvokeAsync(result.Error ?? "Operatia nu a reusit.");
+    }
+}

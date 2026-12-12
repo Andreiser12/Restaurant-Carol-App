@@ -1,0 +1,256 @@
+@page "/checkout"
+@attribute [Authorize(Roles = "Customer")]
+@implements IDisposable
+@inject CartService Cart
+@inject IOrderHttpClient OrderClient
+@inject IAddressHttpClient AddressClient
+@inject NavigationManager Navigation
+
+<PageTitle>Finalizare comanda - Restaurant Carol</PageTitle>
+
+<div class="restaurant-background-page">
+    <PageHeader Title="Finalizare comanda" Subtitle="Verifica produsele si alege adresa de livrare">
+        <a href="/orders">Comenzile mele</a>
+        <a href="/addresses">Adresele mele</a>
+    </PageHeader>
+
+    <section class="carol-panel">
+        @if (Cart.Items.Count == 0)
+        {
+            <h2>Cosul este gol</h2>
+            <p class="carol-empty">Adauga preparate din meniu, apoi revino aici.</p>
+            <a class="btn-gold-action" href="/menu">Mergi la meniu</a>
+        }
+        else
+        {
+            <h2>1. Produsele tale</h2>
+            <div class="table-wrap">
+                <table class="carol-table">
+                    <caption>Produsele din cos</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Produs</th>
+                            <th scope="col" class="num">Pret</th>
+                            <th scope="col">Cantitate</th>
+                            <th scope="col" class="num">Subtotal</th>
+                            <th scope="col"><span class="visually-hidden">Elimina</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Cart.Items)
+                        {
+                            <tr @key="item.DishId">
+                                <td data-label="Produs">
+                                    <div class="cell-with-thumb">
+                                        <img src="@(string.IsNullOrEmpty(item.ImagePath) ? "images/carol_logo.png" : item.ImagePath)" alt="" class="thumb" />
+                                        <span>@item.Name</span>
+                                    </div>
+                                </td>
+                                <td data-label="Pret" class="num">@item.Price.ToString("0.00") lei</td>
+                                <td data-label="Cantitate">
+                                    <div class="qty-stepper">
+                                        <button type="button" class="btn-table" aria-label="Scade cantitatea pentru @item.Name"
+                                                @onclick="() => Cart.UpdateQuantity(item.DishId, item.Quantity - 1)">−</button>
+                                        <span aria-live="polite">@item.Quantity</span>
+                                        <button type="button" class="btn-table" aria-label="Creste cantitatea pentru @item.Name"
+                                                disabled="@(item.Quantity >= CartService.MaxQuantityPerDish)"
+                                                @onclick="() => Cart.UpdateQuantity(item.DishId, item.Quantity + 1)">+</button>
+                                    </div>
+                                </td>
+                                <td data-label="Subtotal" class="num">@item.Subtotal.ToString("0.00") lei</td>
+                                <td class="actions">
+                                    <button type="button" class="btn-table btn-table-danger" @onclick="() => Cart.RemoveFromCart(item.DishId)">Elimina</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <h2>2. Adresa de livrare</h2>
+            @if (addresses is null)
+            {
+                <p class="carol-empty">Se incarca adresele...</p>
+            }
+            else
+            {
+                @if (addresses.Count > 0)
+                {
+                    <div class="carol-form-group wide">
+                        <label class="carol-form-label" for="address">Livreaza la</label>
+                        <select id="address" class="carol-input" @bind="selectedAddressId">
+                            @foreach (var address in addresses)
+                            {
+                                <option value="@address.Id">@address.Text@(address.IsDefault ? " (implicita)" : "")</option>
+                            }
+                        </select>
+                    </div>
+                }
+                else
+                {
+                    <p>Nu ai nicio adresa salvata. Adauga una ca sa poti comanda.</p>
+                }
+
+                <EditForm Model="newAddress" OnValidSubmit="AddAddressAsync" class="inline-form">
+                    <DataAnnotationsValidator />
+                    <div class="carol-form-group wide">
+                        <label class="carol-form-label" for="new-address">Adresa noua</label>
+                        <InputTextLive id="new-address" class="carol-input" @bind-Value="newAddress.Text" placeholder="Strada, numar, bloc, apartament, oras" />
+                        <ValidationMessage For="() => newAddress.Text" />
+                    </div>
+                    <button type="submit" class="btn-table" disabled="@isAddingAddress">Salveaza adresa</button>
+                </EditForm>
+            }
+
+            <h2>3. Sumar</h2>
+            @if (quote is not null)
+            {
+                <table class="carol-table summary-table">
+                    <caption>Costurile calculate de restaurant</caption>
+                    <tbody>
+                        <tr><th scope="row">Mancare</th><td class="num">@quote.FoodCost.ToString("0.00") lei</td></tr>
+                        @if (quote.Discount > 0)
+                        {
+                            <tr><th scope="row">Reducere <small>(@quote.DiscountReason)</small></th><td class="num">− @quote.Discount.ToString("0.00") lei</td></tr>
+                        }
+                        <tr><th scope="row">Transport</th><td class="num">@(quote.DeliveryCost == 0 ? "gratuit" : quote.DeliveryCost.ToString("0.00") + " lei")</td></tr>
+                        <tr class="total-row"><th scope="row">Total de plata</th><td class="num">@quote.Total.ToString("0.00") lei</td></tr>
+                        <tr><th scope="row">Puncte de fidelitate castigate</th><td class="num">@quote.PointsToEarn</td></tr>
+                    </tbody>
+                </table>
+                <p class="carol-hint">Plata se face la livrare. Preturile sunt cele din meniul curent.</p>
+            }
+            else if (quoteError is null)
+            {
+                <p class="carol-empty">Se calculeaza totalul...</p>
+            }
+
+            @if (quoteError is not null)
+            {
+                <div class="carol-alert-danger wide" role="alert">@quoteError</div>
+            }
+            @if (errorMessage is not null)
+            {
+                <div class="carol-alert-danger wide" role="alert">@errorMessage</div>
+            }
+
+            <button type="button" class="btn-carol-gold" disabled="@(!CanPlaceOrder)" @onclick="PlaceOrderAsync">
+                @(isPlacing ? "Se trimite comanda..." : quote is null ? "Plaseaza comanda" : $"Plaseaza comanda • {quote.Total:0.00} lei")
+            </button>
+        }
+    </section>
+</div>
+
+@code {
+    private List<AddressDto>? addresses;
+    private int selectedAddressId;
+    private AddressRequest newAddress = new();
+    private bool isAddingAddress;
+
+    private OrderQuoteDto? quote;
+    private string? quoteError;
+    private string? errorMessage;
+    private bool isPlacing;
+
+    // Fiecare modificare a cosului cere un total nou. Daca utilizatorul apasa "+" de 3 ori repede,
+    // raspunsurile pot sosi in alta ordine decat cererile. Numaram cererile si pastram doar
+    // raspunsul ultimei cereri trimise, ca sa nu afisam un total vechi.
+    private int quoteVersion;
+
+    private bool CanPlaceOrder =>
+        !isPlacing && quote is not null && selectedAddressId > 0 && Cart.Items.Count > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Cart.OnChange += OnCartChanged;
+        await Task.WhenAll(LoadAddressesAsync(), RefreshQuoteAsync());
+    }
+
+    private async Task LoadAddressesAsync()
+    {
+        var result = await AddressClient.GetMyAddressesAsync();
+        if (!result.Success)
+        {
+            errorMessage = result.Error;
+            addresses = new();
+            return;
+        }
+        addresses = result.Data ?? new();
+        selectedAddressId = (addresses.FirstOrDefault(a => a.IsDefault) ?? addresses.FirstOrDefault())?.Id ?? 0;
+    }
+
+    private async Task RefreshQuoteAsync()
+    {
+        var version = ++quoteVersion;
+        if (Cart.Items.Count == 0)
+        {
+            quote = null;
+            return;
+        }
+
+        var items = Cart.Items
+            .Select(i => new OrderItemRequest { DishId = i.DishId, Quantity = i.Quantity })
+            .ToList();
+        var result = await OrderClient.GetQuoteAsync(items);
+
+        if (version != quoteVersion) return; // a sosit intre timp o cerere mai noua
+
+        quote = result.Success ? result.Data : null;
+        quoteError = result.Success ? null : result.Error;
+    }
+
+    private void OnCartChanged()
+    {
+        // evenimentul vine din CartService; InvokeAsync il muta pe firul de randare al componentei
+        _ = InvokeAsync(async () =>
+        {
+            StateHasChanged();
+            await RefreshQuoteAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task AddAddressAsync()
+    {
+        isAddingAddress = true;
+        errorMessage = null;
+        var result = await AddressClient.AddAsync(newAddress);
+        isAddingAddress = false;
+
+        if (!result.Success || result.Data is null)
+        {
+            errorMessage = result.Error;
+            return;
+        }
+        newAddress = new AddressRequest();
+        await LoadAddressesAsync();
+        selectedAddressId = result.Data.Id;
+    }
+
+    private async Task PlaceOrderAsync()
+    {
+        if (!CanPlaceOrder) return;   // protectie si la dublu-click: butonul e dezactivat cat timp isPlacing = true
+
+        isPlacing = true;
+        errorMessage = null;
+
+        var request = new PlaceOrderRequest
+        {
+            AddressId = selectedAddressId,
+            Items = Cart.Items.Select(i => new OrderItemRequest { DishId = i.DishId, Quantity = i.Quantity }).ToList()
+        };
+        var result = await OrderClient.PlaceOrderAsync(request);
+        isPlacing = false;
+
+        if (!result.Success || result.Data is null)
+        {
+            errorMessage = result.Error;
+            return;
+        }
+
+        Cart.Clear();
+        Navigation.NavigateTo($"/orders?placed={Uri.EscapeDataString(result.Data.Code)}");
+    }
+
+    public void Dispose() => Cart.OnChange -= OnCartChanged;
+}

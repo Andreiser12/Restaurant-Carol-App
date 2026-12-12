@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RestaurantCarol.API.Authorization;
 using RestaurantCarol.API.Services;
 using RestaurantCarol.Shared.DTOs.Auth;
 
@@ -83,28 +84,28 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("customer-only")]
-    [Authorize(Roles = "Customer")]
+    [Authorize(Roles = Roles.Customer)]
     public IActionResult CustomerOnly()
     {
         return Ok(new { message = "Access granted to Customer role!" });
     }
 
     [HttpGet("chef-only")]
-    [Authorize(Roles = "Chef")]
+    [Authorize(Roles = Roles.Chef)]
     public IActionResult ChefOnly()
     {
         return Ok(new { message = "Access granted to Chef role!" });
     }
 
     [HttpGet("delivery-only")]
-    [Authorize(Roles = "DeliveryDriver")]
+    [Authorize(Roles = Roles.DeliveryDriver)]
     public IActionResult DeliveryOnly()
     {
         return Ok(new { message = "Access granted to Delivery Driver role!" });
     }
 
     [HttpGet("manager-only")]
-    [Authorize(Roles = "Manager")]
+    [Authorize(Roles = Roles.Manager)]
     public IActionResult ManagerOnly()
     {
         return Ok(new { message = "Access granted to Manager role!" });

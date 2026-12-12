@@ -29,7 +29,19 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
                 return AnonymousUser();
             }
 
-            var claims = ParseClaimsFromJwt(token);
+            var claims = ParseClaimsFromJwt(token).ToList();
+
+            // Tokenul ramane in localStorage si dupa ce expira. Fara aceasta verificare,
+            // interfata ar arata utilizatorul ca logat, dar fiecare cerere ar primi 401.
+            // Atentie: aceasta verificare este doar pentru interfata; securitatea reala
+            // este pe server, care verifica semnatura si expirarea (ValidateLifetime).
+            if (IsExpired(claims))
+            {
+                await _jsRuntime.InvokeVoidAsync("blazorAuth.remove", TOKEN_KEY);
+                _httpClient.DefaultRequestHeaders.Authorization = null;
+                return AnonymousUser();
+            }
+
             var identity = new ClaimsIdentity(claims, "jwt");
 
             _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -59,6 +71,17 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
         _httpClient.DefaultRequestHeaders.Authorization = null;
 
         NotifyAuthenticationStateChanged(Task.FromResult(AnonymousUser()));
+    }
+
+    /// <summary>
+    /// "exp" din JWT = numarul de secunde de la 1 ianuarie 1970 (UTC) pana la expirare.
+    /// Un token fara "exp" valid este tratat ca expirat.
+    /// </summary>
+    private static bool IsExpired(IEnumerable<Claim> claims)
+    {
+        var exp = claims.FirstOrDefault(c => c.Type == "exp")?.Value;
+        if (!long.TryParse(exp, out var expSeconds)) return true;
+        return DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= expSeconds;
     }
 
     private static AuthenticationState AnonymousUser() =>
