@@ -30,7 +30,7 @@
         <MudStack Spacing="3">
             <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary">The order could not be confirmed</MudText>
             <MudAlert Severity="Severity.Error">@error</MudAlert>
-            <MudButton Href="checkout" Variant="Variant.Filled" Color="Color.Primary">Back to the cart</MudButton>
+            <MudButton Href="menu?checkout=open" Variant="Variant.Filled" Color="Color.Primary">Back to the cart</MudButton>
         </MudStack>
     }
     else
@@ -65,6 +65,6 @@
 
         order = result.Data;
         Cart.Clear();
-        await JS.InvokeVoidAsync("sessionStorage.removeItem", Checkout.PendingCartKey);
+        await JS.InvokeVoidAsync("sessionStorage.removeItem", CheckoutPanel.PendingCartKey);
     }
 }

@@ -1,0 +1,52 @@
+/* Restaurant Carol - the loyalty points: the points window on the menu (with the falling coins)
+   and the Redeem box at checkout. */
+
+/* The window: the coins fall over the whole content, behind the text. */
+.carol-points-panel {
+    position: relative;
+    overflow: hidden;
+    padding: 8px 4px;
+}
+
+.carol-points-content {
+    position: relative;   /* above the coins */
+    z-index: 1;
+}
+
+.carol-points-number {
+    font-weight: 700 !important;
+    line-height: 1.1 !important;
+}
+
+/* ---------- Coins falling from the top (animation) ---------- */
+.carol-coin-rain {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;   /* the coins never catch a click */
+    z-index: 0;
+}
+
+.carol-coin {
+    position: absolute;
+    top: -48px;
+    color: var(--carol-gold);
+    opacity: 0;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+    animation-name: carol-coin-fall;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.9, 0.6);   /* slow at first, then faster, like a fall */
+    animation-iteration-count: 3;   /* about 7 seconds of rain, then it stops */
+    animation-fill-mode: both;
+}
+
+@keyframes carol-coin-fall {
+    0%   { transform: translateY(0) rotate(0deg); opacity: 0; }
+    8%   { opacity: 1; }
+    85%  { opacity: 0.8; }
+    100% { transform: translateY(640px) rotate(540deg); opacity: 0; }
+}
+
+/* ---------- Checkout: the Redeem box ---------- */
+.carol-points-box {
+    border-color: var(--carol-gold) !important;
+    background-color: rgba(210, 175, 109, 0.08) !important;
+}

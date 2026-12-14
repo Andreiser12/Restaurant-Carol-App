@@ -25,8 +25,15 @@ public class OrdersController : ControllerBase
 
     [HttpPost("quote")]
     [Authorize(Roles = Roles.Customer)]
-    public async Task<ActionResult<Envelope<OrderQuoteDto>>> Quote([FromBody] List<OrderItemRequest> items) =>
-        this.OkEnvelope(await _orderContext.QuoteAsync(User.GetUserId(), items));
+    public async Task<ActionResult<Envelope<OrderQuoteDto>>> Quote([FromBody] List<OrderItemRequest> items,
+                                                                  [FromQuery] bool redeemPoints = false) =>
+        this.OkEnvelope(await _orderContext.QuoteAsync(User.GetUserId(), items, redeemPoints));
+
+    /// <summary>The customer's loyalty points and how they are used (the points window on the menu).</summary>
+    [HttpGet("points")]
+    [Authorize(Roles = Roles.Customer)]
+    public async Task<ActionResult<Envelope<LoyaltyInfoDto>>> GetPoints() =>
+        this.OkEnvelope(await _orderContext.GetLoyaltyInfoAsync(User.GetUserId()));
 
     [HttpPost]
     [Authorize(Roles = Roles.Customer)]

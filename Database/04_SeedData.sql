@@ -100,17 +100,6 @@ EXEC AddDish @name = N'Hummus with Beef Strips', @price = 56.50, @portionSize = 
     @categoryId = 2, @photoPath = N'/Images/hummus.png', @allergens = @allergens, @dishId = @id OUTPUT;
 GO
 
--- ===== A SAMPLE MENU: "Trout Menu" (trout 300 g + fries 200 g) =====
-DECLARE @menuId INT;
-DECLARE @components dbo.MenuDishType;
-INSERT INTO @components (DishId, PortionSize)
-SELECT DishId, 300 FROM Dish WHERE Name = N'Grilled Trout'
-UNION ALL
-SELECT DishId, 200 FROM Dish WHERE Name = N'French Fries';
-
-EXEC AddMenu @name = N'Trout Menu', @categoryId = 10, @components = @components, @menuId = @menuId OUTPUT;
-GO
-
 -- ===== USERS =====
 INSERT INTO AppUser (LastName, FirstName, Email, Phone, PasswordHash, Role) VALUES
     (N'Popescu',    N'Ion',    N'customer@carol.ro', N'0721234567',
@@ -133,10 +122,10 @@ EXEC AddAddress @userId = @customerId, @address = N'10 Mihai Eminescu Street, Br
     @isDefault = 1, @addressId = @addressId OUTPUT;
 
 DECLARE @items dbo.OrderItemType;
-INSERT INTO @items (DishId, MenuId, Quantity)
-SELECT DishId, NULL, 2 FROM Dish WHERE Name = N'Greek-Style Chicken Soup'
+INSERT INTO @items (DishId, Quantity)
+SELECT DishId, 2 FROM Dish WHERE Name = N'Greek-Style Chicken Soup'
 UNION ALL
-SELECT DishId, NULL, 1 FROM Dish WHERE Name = N'French Fries';
+SELECT DishId, 1 FROM Dish WHERE Name = N'French Fries';
 
 -- 2 x 28.50 + 1 x 12.00 = 69.00 RON; under 100 RON => 15 RON delivery.
 DECLARE @deliveryTime DATETIME = DATEADD(MINUTE, 60, GETDATE());
@@ -153,7 +142,6 @@ UNION ALL SELECT 'Allergens', COUNT(*) FROM Allergen
 UNION ALL SELECT 'Dishes', COUNT(*) FROM Dish
 UNION ALL SELECT 'DishAllergens', COUNT(*) FROM DishAllergen
 UNION ALL SELECT 'Photos', COUNT(*) FROM Photo
-UNION ALL SELECT 'Menus', COUNT(*) FROM Menu
 UNION ALL SELECT 'Users', COUNT(*) FROM AppUser
 UNION ALL SELECT 'Addresses', COUNT(*) FROM DeliveryAddress
 UNION ALL SELECT 'Orders', COUNT(*) FROM CustomerOrder;

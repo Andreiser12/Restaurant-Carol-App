@@ -3,14 +3,22 @@
 @inject IAuthHttpClient AuthClient
 @inject AuthenticationStateProvider AuthStateProvider
 @inject NavigationManager Navigation
+@inject IMenuHttpClient MenuClient
 
 <PageTitle>Restaurant Carol - European Cuisine Restaurant</PageTitle>
 
 <MudContainer MaxWidth="MaxWidth.Medium" Class="carol-background-page">
     <BrandHeader />
 
-    @* Carousel with a few dishes from the menu *@
-    <ImageCarousel Slides="slides" Label="Dishes from the Carol menu" />
+    @* Carousel with the "Most Popular" dishes of the menu (the most ordered ones) *@
+    @if (slides is null)
+    {
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.Wave" Class="carol-carousel" />
+    }
+    else
+    {
+        <ImageCarousel Slides="slides" Label="The most popular dishes of the Carol menu" />
+    }
 
     <MudPaper Elevation="8" Class="carol-card pa-6 mx-auto mt-6">
         <MudStack Spacing="3" AlignItems="AlignItems.Center">
@@ -33,7 +41,24 @@
         Navigation.NavigateTo("menu");
     }
 
-    private readonly List<ImageCarousel.CarouselSlide> slides = new()
+    /// <summary>How many of the most ordered dishes the carousel shows (the same number as the Most Popular page).</summary>
+    private const int PopularCount = 6;
+
+    private List<ImageCarousel.CarouselSlide>? slides;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var popular = await MenuClient.GetPopularDishesAsync(PopularCount);
+        var dishSlides = popular
+            .Where(d => !string.IsNullOrEmpty(d.ImagePath))
+            .Select(d => new ImageCarousel.CarouselSlide(d.ImagePath!, d.Name, $"{d.Price:0.00} RON · {d.CategoryName}"))
+            .ToList();
+
+        // Without the API (e.g. the site published on GitHub Pages) the carousel keeps a few pictures of the site.
+        slides = dishSlides.Count > 0 ? dishSlides : fallbackSlides;
+    }
+
+    private static readonly List<ImageCarousel.CarouselSlide> fallbackSlides = new()
     {
         new("images/pizza-carol.png", "Pizza Carol", "The house recipe, baked on the spot"),
         new("images/turkish-mixed-grill.png", "Mix Grill", "For big appetites"),

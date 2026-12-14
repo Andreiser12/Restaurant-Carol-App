@@ -21,11 +21,10 @@ public class OrderRepository : BaseRepository, IOrderRepository
         // (dbo.OrderItemType). The procedure inserts them in one transaction together with the order.
         var items = new DataTable();
         items.Columns.Add("DishId", typeof(int));
-        items.Columns.Add("MenuId", typeof(int));
         items.Columns.Add("Quantity", typeof(int));
         foreach (var item in order.Items)
         {
-            items.Rows.Add(DbValue(item.DishId), DbValue(item.MenuId), item.Quantity);
+            items.Rows.Add(item.DishId, item.Quantity);
         }
 
         await using var connection = await OpenConnectionAsync();
@@ -41,6 +40,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
         var idParam = OutputInt("@orderId");
         command.Parameters.Add(idParam);
         command.Parameters.Add(new SqlParameter("@stripePaymentId", DbValue(order.PaymentId)));
+        command.Parameters.Add(new SqlParameter("@pointsRedeemed", order.PointsRedeemed));
 
         await TranslateErrorsAsync(() => command.ExecuteNonQueryAsync(), TranslatePlaceOrderError);
         return (int)idParam.Value;
@@ -54,7 +54,8 @@ public class OrderRepository : BaseRepository, IOrderRepository
     /// </summary>
     private static Exception? TranslatePlaceOrderError(SqlException ex) => ex.Number switch
     {
-        SqlErrorCodes.InsufficientStock or SqlErrorCodes.EmptyOrder => new ValidationBadRequestException(ex.Message),
+        SqlErrorCodes.InsufficientStock or SqlErrorCodes.EmptyOrder or SqlErrorCodes.NotEnoughPoints =>
+            new ValidationBadRequestException(ex.Message),
         SqlErrorCodes.AddressNotOwned => new ValidationBadRequestException("The selected delivery address does not exist."),
         SqlErrorCodes.UniqueIndexViolation or SqlErrorCodes.UniqueConstraintViolation =>
             new DuplicateEntryException("This order has already been saved.", ex),
@@ -106,6 +107,14 @@ public class OrderRepository : BaseRepository, IOrderRepository
         return Convert.ToInt32(await command.ExecuteScalarAsync());
     }
 
+    public async Task<int> GetPointsAsync(int userId)
+    {
+        await using var connection = await OpenConnectionAsync();
+        await using var command = Procedure(connection, "GetPointsByUser");
+        command.Parameters.Add(new SqlParameter("@userId", userId));
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
     /// <summary>
     /// The order procedures return two result sets: the order headers,
     /// then their items. They are linked by OrderId using a Dictionary
@@ -134,6 +143,7 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 FoodCost = reader.GetDecimal(reader.GetOrdinal("FoodCost")),
                 DeliveryCost = reader.GetDecimal(reader.GetOrdinal("DeliveryCost")),
                 Discount = reader.GetDecimal(reader.GetOrdinal("Discount")),
+                PointsRedeemed = reader.GetInt32(reader.GetOrdinal("PointsRedeemed")),
                 Status = DbEnumMapper.ToOrderStatus(reader.GetString(reader.GetOrdinal("Status"))),
                 PaymentId = reader.GetNullableString("StripePaymentId"),
                 CustomerLastName = reader.GetString(reader.GetOrdinal("CustomerLastName")),
@@ -153,17 +163,13 @@ public class OrderRepository : BaseRepository, IOrderRepository
                 if (!byId.TryGetValue(orderId, out var order))
                     continue;
 
-                var menuId = reader.GetNullableInt("MenuId");
                 order.Items.Add(new OrderItem
                 {
                     Id = reader.GetInt32(reader.GetOrdinal("OrderItemId")),
                     OrderId = orderId,
-                    DishId = reader.GetNullableInt("DishId"),
-                    MenuId = menuId,
+                    DishId = reader.GetInt32(reader.GetOrdinal("DishId")),
                     Quantity = reader.GetInt32(reader.GetOrdinal("Quantity")),
-                    Name = (menuId.HasValue
-                        ? reader.GetNullableString("MenuName")
-                        : reader.GetNullableString("DishName")) ?? "Unavailable item"
+                    Name = reader.GetNullableString("DishName") ?? "Unavailable item"
                 });
             }
         }

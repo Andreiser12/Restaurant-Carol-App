@@ -4,14 +4,14 @@
 
 A restaurant ordering and management web app built with **.NET 8**: an **ASP.NET Core REST API**, a **Blazor WebAssembly** client and a small **ASP.NET Core** host (`RestaurantCarol.Web`) that serves the client with security headers. Both use the same SQL Server database. The whole application (UI, code, database schema and data) is in English and prices are shown in **RON**.
 
-The UI is written only with **MudBlazor** components (MudBlazor 9.7, dark theme in `RestaurantCarol.Client/Layout/CarolTheme.cs`): the `.razor` files contain no raw HTML elements. Global styles are in `wwwroot/css`, one file per area: `app.css` (colours, page backgrounds), `components.css` (cards, tables, dialogs, cart), `circles.css` (round pictures), `carousel.css` (home page slideshow), `menu.css` (menu header and search), `staff.css` (menu management) and `responsive.css` (tablets, phones, reduced motion). The only HTML file is `wwwroot/index.html`, the host page that loads the WebAssembly app (and shows the loading screen).
+The UI is written only with **MudBlazor** components (MudBlazor 9.7, dark theme in `RestaurantCarol.Client/Layout/CarolTheme.cs`): the `.razor` files contain no raw HTML elements. Global styles are in `wwwroot/css`, one file per area: `app.css` (colours, page backgrounds), `components.css` (cards, tables, dialogs, cart), `circles.css` (round pictures), `carousel.css` (home page slideshow), `menu.css` (menu header and search), `points.css` (loyalty points window, falling coins), `staff.css` (menu management) and `responsive.css` (tablets, phones, reduced motion). The only HTML file is `wwwroot/index.html`, the host page that loads the WebAssembly app (and shows the loading screen).
 
 ## Roles and scenarios (web)
 
 | Role | What they can do |
 |---|---|
 | **Guest** | Browse the menu by category, search, filter out allergens, see dish details and nutrition values, fill a cart. |
-| **Customer** | Everything a guest can, plus: place an order (checkout with server-side price calculation), manage delivery addresses, track orders and cancel them until they leave the kitchen, earn loyalty points. |
+| **Customer** | Everything a guest can, plus: place an order (checkout in a window over the menu, with server-side price calculation), manage delivery addresses, track orders and cancel them until they leave the kitchen, earn loyalty points. |
 | **Chef** | Only the **Kitchen**: see the active orders and move them forward (*Registered → Preparing → Out for delivery*); see the low-stock dishes. |
 | **Delivery driver** | Only **Deliveries**: see the orders that are out for delivery (address, phone) and confirm the delivery. |
 | **Manager** | Only the **Dashboard**, the **Menu** and the **Activity log**: all orders, read only (active or full history; moving them forward is the chef's job), daily statistics, low-stock report; add, edit and delete dishes, categories and images; the users' activity. |
@@ -19,13 +19,16 @@ The UI is written only with **MudBlazor** components (MudBlazor 9.7, dark theme 
 Pricing rules (configurable in `appsettings.json`, section `Orders`):
 - 5% discount if the food costs at least 200 RON **or** the customer has at least 3 delivered orders in the last 30 days;
 - 15 RON delivery when the order (after discount) is under 100 RON, otherwise free;
-- 1 loyalty point for every 10 RON of a non-cancelled order.
+- 1 loyalty point for every 10 RON paid, added when the order is **delivered**;
+- from 50 points the customer can press **Redeem** at checkout: every point takes 0.50 RON off the food (`PointValue`, `MinPointsToRedeem`). All the points are used, up to the value of the food (the delivery is still paid and never gets added because of the points); the rest stay in the account. A cancelled order gives its points back. The database checks the points again when the order is saved, with a lock on the customer, so the same points cannot be used by two orders at once.
+
+A click on the points in the top left of the menu opens a window with the customer's points, what they are worth and how they are earned and used (with a short rain of falling coins).
 
 Prices are always read from the database on the server: the browser only sends dish ids and quantities.
 
 Stock is **reserved when an order is placed** and released if the order is cancelled, so two orders cannot both get the last portions.
 
-Categories and combo menus are defined in the database (see `Database/04_SeedData.sql`); the web app reads them but does not edit them.
+Every order row is a single dish (there are no combo menus / packages of dishes). Categories can be added from the manager's Menu page.
 
 ## Architecture
 
@@ -97,6 +100,12 @@ Run the scripts from the `Database` folder in this order (SSMS or `sqlcmd`):
 3. `03_StoredProcedures.sql` – views and stored procedures
 4. `04_SeedData.sql` – test data (optional)
 
+### Database created before the "Redeem points" feature
+Back it up, then run `06_LoyaltyPointsRedeem.sql` (adds the `PointsRedeemed` column to `CustomerOrder`) and `03_StoredProcedures.sql` again.
+
+### Database created before the combo menus were removed
+Back it up, then run `07_RemoveComboMenus.sql` and `03_StoredProcedures.sql` again. Script 07 deletes the orders that contain a combo menu, drops the `Menu` and `MenuDish` tables, the `OrderItem.MenuId` column and the `AddMenu` / `GetMenusByCategory` procedures. The "Turkish Menu" category is a normal category of dishes and is not affected. A loyalty points balance never goes below 0 (if deleted orders had given points that were already used).
+
 ### Existing database (created with the old Romanian schema)
 Back it up, then run `01_CreateTables.sql`, `05_MigrateFromRomanianSchema.sql`, `02_TableTypes.sql` and `03_StoredProcedures.sql`. The migration copies every row into the new English tables (translating roles, order statuses, category types and the menu texts), then drops the old tables, views, procedures and table types. It runs in a single transaction: if anything fails, nothing is changed.
 
@@ -135,6 +144,8 @@ The GitHub Actions workflow `.github/workflows/ci.yml` builds the API, the Blazo
 Every API request is written to `RestaurantCarol.API/logs/activity-YYYYMMDD.log` (one file per day, kept for 30 days): who made it (email and role, or guest), the method and address, the HTTP status and the duration. Logins (successful and failed), new accounts, placed orders and online payments get their own entries. Warnings and errors also go to `logs/errors-YYYYMMDD.log`. The manager can read and search the log from the site, on the **Activity log** page (`/logs`), as a table: time, who, what they did in plain words (e.g. *Placed an order*) and the result (*Done* / *Refused* / *Error*, with the reason in words, e.g. *Not allowed for this role*). Page views (loading the menu, opening a page) are hidden unless the manager turns them on. Logging uses Serilog.
 
 ## Online payments (Stripe, test mode)
+
+The cart is saved in the browser (`localStorage`, `CartStorage.cs`), so it is still there when the site is closed and opened again; when the menu loads, the saved items get the current prices and stock (dishes that are gone are removed), and logging out empties it. The home page carousel shows the **Most Popular** dishes (the most ordered ones, from the API); without the API it shows a few fixed pictures.
 
 At checkout the customer chooses cash on delivery or card. Card payments go through Stripe Checkout: the API computes the total, sends the customer to Stripe's payment page and, when they come back, checks the payment directly with Stripe before saving the order. A payment creates at most one order (unique index on `CustomerOrder.StripePaymentId`). If the order cannot be saved after payment (stock ran out) or a paid order is cancelled, the money is refunded automatically.
 

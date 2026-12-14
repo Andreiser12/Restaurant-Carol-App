@@ -29,6 +29,12 @@ public class OrderContext
     /// <summary>The currency of online payments (the ISO code, in lower case, as Stripe requires).</summary>
     private const string Currency = "ron";
 
+    /// <summary>
+    /// Stripe refuses card payments under a minimum amount (2 RON for the Romanian leu). When the loyalty
+    /// points bring the total under it, the order can only be paid on delivery.
+    /// </summary>
+    public const decimal MinimumCardAmount = 2m;
+
     public OrderContext(IOrderRepository orderRepository, IMenuRepository menuRepository,
                         OrderPricingCalculator pricing, OrderSettings settings,
                         IAddressRepository addressRepository, IPaymentGateway payments,
@@ -46,17 +52,26 @@ public class OrderContext
     // ------------------------------------------------------------------ client
 
     /// <summary>Computes the costs without placing the order (for the checkout page).</summary>
-    public async Task<OrderQuoteDto> QuoteAsync(int userId, IEnumerable<OrderItemRequest> items)
+    public async Task<OrderQuoteDto> QuoteAsync(int userId, IEnumerable<OrderItemRequest> items, bool redeemPoints = false)
     {
         var lines = await BuildLinesAsync(items);
-        return await CalculateAsync(userId, lines);
+        return await CalculateAsync(userId, lines, redeemPoints ? OrderPricingCalculator.AllPoints : 0);
     }
+
+    /// <summary>The customer's loyalty points and the rules for using them (for the points window on the menu).</summary>
+    public async Task<LoyaltyInfoDto> GetLoyaltyInfoAsync(int userId) => new()
+    {
+        Points = await _orderRepository.GetPointsAsync(userId),
+        PointValue = _settings.PointValue,
+        MinPointsToRedeem = _settings.MinPointsToRedeem,
+        RonPerPoint = LoyaltyInfoDto.RonPerEarnedPoint
+    };
 
     /// <summary>Order paid in cash, on delivery.</summary>
     public async Task<OrderDto> PlaceOrderAsync(int userId, PlaceOrderRequest request)
     {
         var lines = await BuildLinesAsync(request.Items);
-        var quote = await CalculateAsync(userId, lines);
+        var quote = await CalculateAsync(userId, lines, request.RedeemPoints ? OrderPricingCalculator.AllPoints : 0);
         var orderId = await SaveOrderAsync(userId, request.AddressId, lines, quote, paymentId: null);
         return await GetForCustomerAsync(userId, orderId);
     }
@@ -82,7 +97,10 @@ public class OrderContext
         if (outOfStock is not null)
             throw new ValidationBadRequestException($"Insufficient stock for '{outOfStock.Dish.Name}'.");
 
-        var quote = await CalculateAsync(userId, lines);
+        var quote = await CalculateAsync(userId, lines, request.RedeemPoints ? OrderPricingCalculator.AllPoints : 0);
+        if (quote.Total < MinimumCardAmount)
+            throw new ValidationBadRequestException(
+                $"The total is under {MinimumCardAmount:0} RON, the minimum for a card payment. Choose cash on delivery.");
         var baseUrl = clientBaseUrl.TrimEnd('/');
 
         var session = await _payments.CreateCheckoutSessionAsync(new PaymentRequest(
@@ -92,12 +110,15 @@ public class OrderContext
             CustomerEmail: customerEmail,
             // {CHECKOUT_SESSION_ID} is replaced by Stripe with the real session id.
             SuccessUrl: $"{baseUrl}/checkout/success?session_id={{CHECKOUT_SESSION_ID}}",
-            CancelUrl: $"{baseUrl}/checkout?payment=canceled",
+            CancelUrl: $"{baseUrl}/menu?checkout=open&payment=canceled",
             Metadata: new Dictionary<string, string>
             {
                 ["userId"] = userId.ToString(),
                 ["addressId"] = request.AddressId.ToString(),
-                ["items"] = string.Join(",", lines.Select(l => $"{l.Dish.Id}x{l.Quantity}"))
+                ["items"] = string.Join(",", lines.Select(l => $"{l.Dish.Id}x{l.Quantity}")),
+                // the EXACT number of points used: on confirmation the same number is used again
+                // (if the customer no longer has them, the total changes and the payment is refunded)
+                ["points"] = quote.PointsRedeemed.ToString()
             }));
 
         _activityLog.LogInformation("Online payment started: {Email}, {Total} RON, session {SessionId}",
@@ -128,8 +149,9 @@ public class OrderContext
         try
         {
             var request = ParsePaymentMetadata(session.Metadata);
+            int.TryParse(session.Metadata.GetValueOrDefault("points"), out var pointsUsed);
             var lines = await BuildLinesAsync(request.Items);
-            var quote = await CalculateAsync(userId, lines);
+            var quote = await CalculateAsync(userId, lines, pointsUsed);
 
             if (quote.Total != session.AmountTotal)
                 throw new ValidationBadRequestException("The prices changed during the payment.");
@@ -191,15 +213,17 @@ public class OrderContext
             EstimatedDelivery = DateTime.Now.AddMinutes(_settings.EstimatedDeliveryMinutes),
             FoodCost = quote.FoodCost,
             DeliveryCost = quote.DeliveryCost,
-            Discount = quote.Discount,
+            // the order keeps a single discount: the percentage plus the value of the points used
+            Discount = quote.Discount + quote.PointsDiscount,
+            PointsRedeemed = quote.PointsRedeemed,
             Items = lines.Select(l => new OrderItem { DishId = l.Dish.Id, Quantity = l.Quantity }).ToList()
         };
 
         // Out of stock, empty order or a foreign address: the repository throws ValidationBadRequestException.
         order.Id = await _orderRepository.PlaceOrderAsync(order);
 
-        _activityLog.LogInformation("Order placed: {Code}, user {UserId}, {Total} RON, payment {Payment}",
-            order.Code, userId, quote.Total, paymentId is null ? "on delivery" : "online");
+        _activityLog.LogInformation("Order placed: {Code}, user {UserId}, {Total} RON, payment {Payment}, points used {Points}",
+            order.Code, userId, quote.Total, paymentId is null ? "on delivery" : "online", quote.PointsRedeemed);
         return order.Id;
     }
 
@@ -328,12 +352,15 @@ public class OrderContext
         return lines;
     }
 
-    private async Task<OrderQuoteDto> CalculateAsync(int userId, List<OrderLine> lines)
+    /// <param name="pointsRequested">0 = no points; <see cref="OrderPricingCalculator.AllPoints"/> = as many as possible.</param>
+    private async Task<OrderQuoteDto> CalculateAsync(int userId, List<OrderLine> lines, int pointsRequested = 0)
     {
         decimal foodCost = lines.Sum(l => l.Dish.Price * l.Quantity);
         int recentOrders = await _orderRepository.CountRecentOrdersAsync(userId, _settings.LoyalCustomerIntervalDays);
         bool isLoyal = recentOrders >= _settings.LoyalCustomerOrderCount;
-        return _pricing.Calculate(foodCost, isLoyal);
+        int points = await _orderRepository.GetPointsAsync(userId);
+        // The database checks the points again when the order is saved (with a lock), like the stock.
+        return _pricing.Calculate(foodCost, isLoyal, points, pointsRequested);
     }
 
     /// <summary>

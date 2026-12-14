@@ -6,7 +6,8 @@ namespace RestaurantCarol.Client.Services;
 public interface IOrderHttpClient
 {
     // customer
-    Task<ApiResult<OrderQuoteDto>> GetQuoteAsync(List<OrderItemRequest> items);
+    Task<ApiResult<OrderQuoteDto>> GetQuoteAsync(List<OrderItemRequest> items, bool redeemPoints = false);
+    Task<ApiResult<LoyaltyInfoDto>> GetMyPointsAsync();
     Task<ApiResult<OrderDto>> PlaceOrderAsync(PlaceOrderRequest request);
     Task<ApiResult<List<OrderDto>>> GetMyOrdersAsync();
     Task<ApiResult<OrderDto>> CancelMyOrderAsync(int orderId);

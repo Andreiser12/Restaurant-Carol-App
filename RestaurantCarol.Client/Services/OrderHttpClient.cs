@@ -8,8 +8,11 @@ public class OrderHttpClient : ApiClientBase, IOrderHttpClient
 {
     public OrderHttpClient(HttpClient http, AuthenticationStateProvider auth) : base(http, auth) { }
 
-    public Task<ApiResult<OrderQuoteDto>> GetQuoteAsync(List<OrderItemRequest> items) =>
-        PostAsync<OrderQuoteDto>("api/orders/quote", items);
+    public Task<ApiResult<OrderQuoteDto>> GetQuoteAsync(List<OrderItemRequest> items, bool redeemPoints = false) =>
+        PostAsync<OrderQuoteDto>(redeemPoints ? "api/orders/quote?redeemPoints=true" : "api/orders/quote", items);
+
+    public Task<ApiResult<LoyaltyInfoDto>> GetMyPointsAsync() =>
+        GetAsync<LoyaltyInfoDto>("api/orders/points");
 
     public Task<ApiResult<OrderDto>> PlaceOrderAsync(PlaceOrderRequest request) =>
         PostAsync<OrderDto>("api/orders", request);

@@ -23,6 +23,7 @@ builder.Services.AddScoped<IOrderHttpClient, OrderHttpClient>();
 builder.Services.AddScoped<IAddressHttpClient, AddressHttpClient>();
 builder.Services.AddScoped<IDishAdminHttpClient, DishAdminHttpClient>();
 builder.Services.AddScoped<ILogsHttpClient, LogsHttpClient>();
+builder.Services.AddScoped<ICartStorage, LocalStorageCartStorage>();
 builder.Services.AddScoped<CartService>();
 
 // MudBlazor: the UI components, dialogs and snackbars (short notifications at the bottom of the page).

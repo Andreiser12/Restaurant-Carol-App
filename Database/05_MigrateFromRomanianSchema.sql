@@ -8,7 +8,7 @@
 --   1. copies every row into the new English tables created by script 01, keeping the ids;
 --   2. translates the stored values (roles, order statuses, category types) to English;
 --   3. drops the old views, procedures, table types and tables;
---   4. translates the menu content (dish names and descriptions, categories, allergens, menus).
+--   4. translates the menu content (dish names and descriptions, categories, allergens).
 -- Back up the database before running it.
 -- =====================================================================
 
@@ -68,16 +68,11 @@ SELECT IdPreparat, Denumire, Pret, CantitatePortie, CantitateTotala, Descriere,
 FROM dbo.Preparat;
 SET IDENTITY_INSERT dbo.Dish OFF;
 
-SET IDENTITY_INSERT dbo.Menu ON;
-INSERT INTO dbo.Menu (MenuId, Name, CategoryId) SELECT IdMeniu, Denumire, IdCategorie FROM dbo.Meniu;
-SET IDENTITY_INSERT dbo.Menu OFF;
-
 SET IDENTITY_INSERT dbo.Photo ON;
 INSERT INTO dbo.Photo (PhotoId, DishId, FilePath) SELECT IdFotografie, IdPreparat, CaleFisier FROM dbo.Fotografie;
 SET IDENTITY_INSERT dbo.Photo OFF;
 
 INSERT INTO dbo.DishAllergen (DishId, AllergenId) SELECT IdPreparat, IdAlergen FROM dbo.PreparatAlergen;
-INSERT INTO dbo.MenuDish (MenuId, DishId, PortionSize) SELECT IdMeniu, IdPreparat, CantitatePortie FROM dbo.MeniuPreparat;
 
 -- IdPlataStripe exists only if the old script 06_PlataOnline.sql was run.
 IF COL_LENGTH(N'dbo.Comanda', N'IdPlataStripe') IS NULL
@@ -92,12 +87,16 @@ SELECT IdComanda, CodComanda, IdUtilizator, IdAdresaLivrare, DataComanda, OraEst
                   WHEN N''a plecat la client'' THEN N''OutForDelivery'' WHEN N''livrata'' THEN N''Delivered''
                   ELSE N''Cancelled'' END,
        CostMancare, CostTransport, Discount, IdPlataStripe
-FROM dbo.Comanda;');
+FROM dbo.Comanda c
+-- the combo menus no longer exist: the orders that contained one are not migrated
+WHERE NOT EXISTS (SELECT 1 FROM dbo.ItemComanda i WHERE i.IdComanda = c.IdComanda AND i.IdMeniu IS NOT NULL);');
 SET IDENTITY_INSERT dbo.CustomerOrder OFF;
 
 SET IDENTITY_INSERT dbo.OrderItem ON;
-INSERT INTO dbo.OrderItem (OrderItemId, OrderId, DishId, MenuId, Quantity)
-SELECT IdItemComanda, IdComanda, IdPreparat, IdMeniu, Cantitate FROM dbo.ItemComanda;
+INSERT INTO dbo.OrderItem (OrderItemId, OrderId, DishId, Quantity)
+SELECT i.IdItemComanda, i.IdComanda, i.IdPreparat, i.Cantitate
+FROM dbo.ItemComanda i
+WHERE EXISTS (SELECT 1 FROM dbo.CustomerOrder o WHERE o.OrderId = i.IdComanda);
 SET IDENTITY_INSERT dbo.OrderItem OFF;
 
 -- ===== 3. Drop the old objects =====
@@ -148,8 +147,6 @@ UPDATE dbo.Allergen SET Name = N'Tree Nuts' WHERE Name = N'Fructe cu coaja lemno
 UPDATE dbo.Allergen SET Name = N'Sulphites' WHERE Name = N'Sulfati';
 UPDATE dbo.Allergen SET Name = N'Walnuts' WHERE Name = N'Nuci';
 
-UPDATE dbo.Menu SET Name = N'Trout Menu' WHERE Name = N'Meniu Pastrav';
-UPDATE dbo.Menu SET Name = N'Triple Turkish' WHERE Name = N'Triple Turkyie';
 
 UPDATE dbo.Dish SET Name = N'French Baguette', Description = N'Baguette, avocado, cherry tomatoes, red onion, cream cheese, smoked salmon, eggs' WHERE Name = N'French Baghuette';
 UPDATE dbo.Dish SET Name = N'Hummus with Beef Strips', Description = N'Chickpea and tahini hummus with olive oil, lemon juice and garlic, topped with tender beef strips, pomegranate, sumac and sesame, served with flatbread.' WHERE Name = N'Hummus cu fasii de vita';

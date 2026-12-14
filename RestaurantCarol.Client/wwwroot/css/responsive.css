@@ -19,9 +19,17 @@
     }
 }
 
+/* ---------- Small laptops (960px - 1439px) ---------- */
+/* The header keeps one row: without the panel icons the cart, address, order status
+   (with a long order code) and the profile still fit to the right of the title. */
+@media (min-width: 960px) and (max-width: 1439.98px) {
+    .carol-header-panel .mud-button-icon-start { display: none; }
+}
+
 /* ---------- Phones (under 600px) ---------- */
 @media (max-width: 600px) {
     .carol-carousel { height: 240px; }
+    .carol-carousel-caption { padding: 12px 16px 48px; }   /* the name and price stay above the bullets */
     .carol-circle-image, .carol-dish-image { width: 160px; height: 160px; }
     .carol-brand-logo { width: 64px; height: 64px; }
     .carol-menu-header { padding: 8px 12px; }
@@ -31,4 +39,5 @@
 @media (prefers-reduced-motion: reduce) {
     .carol-carousel-caption { animation: none; }
     .carol-circle-image { transition: none; }
+    .carol-coin-rain { display: none; }   /* no falling coins */
 }

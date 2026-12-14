@@ -9,11 +9,13 @@ public class AuthHttpClient : IAuthHttpClient
 {
     private readonly HttpClient _httpClient;
     private readonly CustomAuthStateProvider _authStateProvider;
+    private readonly CartService? _cart;
 
-    public AuthHttpClient(HttpClient httpClient, AuthenticationStateProvider authStateProvider)
+    public AuthHttpClient(HttpClient httpClient, AuthenticationStateProvider authStateProvider, CartService? cart = null)
     {
         _httpClient = httpClient;
         _authStateProvider = (CustomAuthStateProvider)authStateProvider;
+        _cart = cart;
     }
 
     public Task<AuthResponse> LoginAsync(LoginRequest request) =>
@@ -82,5 +84,7 @@ public class AuthHttpClient : IAuthHttpClient
     public async Task LogoutAsync()
     {
         await _authStateProvider.MarkUserAsLoggedOut();
+        // the cart is saved in the browser: on a shared computer the next person must not find it
+        _cart?.Clear();
     }
 }

@@ -12,7 +12,12 @@ public class Order
     public DateTime? EstimatedDelivery { get; set; }
     public decimal FoodCost { get; set; }
     public decimal DeliveryCost { get; set; }
+    /// <summary>The percentage discount plus the value of the loyalty points used.</summary>
     public decimal Discount { get; set; }
+
+    /// <summary>The loyalty points used on this order (their value is included in <see cref="Discount"/>).</summary>
+    public int PointsRedeemed { get; set; }
+
     public OrderStatus Status { get; set; }
 
     /// <summary>Stripe payment session id; null = cash on delivery.</summary>
@@ -33,7 +38,10 @@ public class Order
     /// </summary>
     public decimal Total => FoodCost + DeliveryCost - Discount;
 
-    /// <summary>1 loyalty point for every 10 RON (the same rule as the LoyaltyPoints view).</summary>
+    /// <summary>
+    /// 1 loyalty point for every 10 RON (the same rule as the LoyaltyPoints view).
+    /// They are added to the customer's points when the order is delivered.
+    /// </summary>
     public int LoyaltyPoints => Status == OrderStatus.Cancelled ? 0 : (int)Math.Floor(Total / 10);
 
     public bool IsFinal => Status is OrderStatus.Delivered or OrderStatus.Cancelled;

@@ -18,16 +18,7 @@ GO
 IF TYPE_ID(N'dbo.OrderItemType') IS NULL
     CREATE TYPE dbo.OrderItemType AS TABLE
     (
-        DishId INT NULL,
-        MenuId    INT NULL,
+        DishId    INT NOT NULL,
         Quantity  INT NOT NULL
-    );
-GO
-
-IF TYPE_ID(N'dbo.MenuDishType') IS NULL
-    CREATE TYPE dbo.MenuDishType AS TABLE
-    (
-        DishId      INT NOT NULL,
-        PortionSize DECIMAL(10,2) NOT NULL
     );
 GO

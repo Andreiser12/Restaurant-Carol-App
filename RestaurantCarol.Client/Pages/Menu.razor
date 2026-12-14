@@ -18,9 +18,13 @@
             <MudElement HtmlTag="div" Class="carol-menu-header-left">
                 @if (currentUser?.Role == UserRole.Customer)
                 {
-                    <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Stars">
-                        @currentUser.LoyaltyPoints Points
-                    </MudChip>
+                    @* A click opens the points window (how many, what they are worth, how they are used). *@
+                    <MudTooltip Text="See your points and how to use them">
+                        <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Stars"
+                                 OnClick="() => showPointsModal = true" aria-label="@($"{currentUser.LoyaltyPoints} loyalty points: see how to use them")">
+                            @currentUser.LoyaltyPoints Points
+                        </MudChip>
+                    </MudTooltip>
                 }
             </MudElement>
             <MudText Typo="Typo.h5" HtmlTag="h1" Color="Color.Primary" Align="Align.Center" Class="carol-menu-title">Welcome to Carol!</MudText>
@@ -45,7 +49,8 @@
                         <HeaderPanel Title="ADDRESS" Subtitle="@ShortAddress" OnClick="() => showAddressesModal = true" Icon="@Icons.Material.Filled.Home"
                                      Tooltip="@(defaultAddress ?? "Add a delivery address")" />
                         <HeaderPanel Title="ORDER STATUS" OnClick="() => showOrdersModal = true" Icon="@Icons.Material.Filled.Receipt"
-                                     Subtitle="@(activeOrder is null ? "No active orders" : $"{activeOrder.Code}: {activeOrder.Status.ToDisplayText()}")" />
+                                     Subtitle="@(activeOrder is null ? "No active orders" : activeOrder.Status.ToDisplayText())"
+                                     Highlight="@activeOrder?.Code" />
                         <ProfileMenu User="currentUser" OnLogout="HandleLogout" />
                     }
                 </MudStack>
@@ -138,7 +143,7 @@
             {
                 @* Row 2: the 3 big category circles *@
                 <MudGrid Justify="Justify.Center" Class="mt-6">
-                    <MudItem xs="12" sm="4"><CircleTile Title="Most popular" ImageUrl="images/category-popular.png" OnClick="NavigateToPopularDishes" /></MudItem>
+                    <MudItem xs="12" sm="4"><CircleTile Title="Most Popular" ImageUrl="images/carol_logo.png" OnClick="NavigateToPopularDishes" /></MudItem>
                     <MudItem xs="12" sm="4"><CircleTile Title="Food" ImageUrl="images/category-food.png" OnClick='() => NavigateToSubcategories(CategoryType.Food, "Food")' /></MudItem>
                     <MudItem xs="12" sm="4"><CircleTile Title="Drinks" ImageUrl="images/category-drinks.png" OnClick='() => NavigateToSubcategories(CategoryType.Drinks, "Drinks")' /></MudItem>
                 </MudGrid>
@@ -271,6 +276,33 @@
     </DialogContent>
 </MudDialog>
 
+@* CHECKOUT WINDOW: items, address, summary (Redeem points) and payment, over the menu *@
+<MudDialog @bind-Visible="showCheckoutModal" Options="CheckoutDialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h5" Color="Color.Primary">Checkout</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">Check the items and choose the delivery address</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudElement HtmlTag="div" Class="carol-dialog-scroll">
+            <CheckoutPanel PaymentCanceled="checkoutPaymentCanceled" OnOrderPlaced="OnOrderPlaced"
+                           OnAddressesChanged="OnCustomerDataChanged" OnClose="() => showCheckoutModal = false" />
+        </MudElement>
+    </DialogContent>
+</MudDialog>
+
+@* POINTS WINDOW: the customer's loyalty points, with coins falling from the top *@
+<MudDialog @bind-Visible="showPointsModal" Options="PointsDialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h5" Color="Color.Primary">My points</MudText>
+    </TitleContent>
+    <DialogContent>
+        <PointsPanel OnLoaded="OnPointsLoaded" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => showPointsModal = false">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
 @* ORDER STATUS WINDOW: the customer's orders, over the menu *@
 <MudDialog @bind-Visible="showOrdersModal" Options="OrdersDialogOptions">
     <TitleContent>
@@ -278,7 +310,7 @@
     </TitleContent>
     <DialogContent>
         <MudElement HtmlTag="div" Class="carol-dialog-scroll">
-            <MyOrders OnChanged="OnCustomerDataChanged" />
+            <MyOrders Placed="@placedOrderCode" OnChanged="OnCustomerDataChanged" />
         </MudElement>
     </DialogContent>
 </MudDialog>
@@ -345,7 +377,7 @@
         }
         else if (Cart.Items.Count > 0 && currentUser?.Role == UserRole.Customer)
         {
-            <MudButton Href="checkout" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true">Continue to checkout</MudButton>
+            <MudButton OnClick="OpenCheckout" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true">Continue to checkout</MudButton>
         }
     </DialogActions>
 </MudDialog>
@@ -395,7 +427,51 @@
 
     // The ADDRESS and ORDER STATUS windows open over the menu, like the cart (no page change).
     private bool showAddressesModal;
-    private bool showOrdersModal;
+    private bool showOrdersModal
+    {
+        get => ordersModalVisible;
+        // "Order ... was sent" is shown only the first time, right after the order
+        set { ordersModalVisible = value; if (!value) placedOrderCode = null; }
+    }
+    private bool ordersModalVisible;
+    private bool showPointsModal;
+
+    // CHECKOUT window. ?checkout=open opens it when the menu loads (the old /checkout address, the return
+    // from Stripe); ?payment=canceled = the customer left the Stripe page without paying (the cart is restored).
+    private bool showCheckoutModal;
+    private bool checkoutPaymentCanceled;
+    private string? placedOrderCode;
+
+    [SupplyParameterFromQuery(Name = "checkout")] public string? CheckoutQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "payment")] public string? PaymentQuery { get; set; }
+
+    private static readonly DialogOptions CheckoutDialogOptions =
+        new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
+
+    private void OpenCheckout()
+    {
+        showCartModal = false;
+        checkoutPaymentCanceled = false;
+        showCheckoutModal = true;
+    }
+
+    /// <summary>The order was placed: the checkout closes and the orders window shows it.</summary>
+    private async Task OnOrderPlaced(OrderDto order)
+    {
+        showCheckoutModal = false;
+        placedOrderCode = order.Code;
+        await LoadCustomerHeaderAsync();
+        showOrdersModal = true;
+    }
+
+    private static readonly DialogOptions PointsDialogOptions =
+        new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+
+    /// <summary>The points window read the points again from the server: the chip shows the same number.</summary>
+    private void OnPointsLoaded(int points)
+    {
+        if (currentUser is not null) currentUser.LoyaltyPoints = points;
+    }
 
     private static readonly DialogOptions AddressesDialogOptions =
         new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
@@ -445,6 +521,14 @@
         if (currentUser?.Role == UserRole.Customer)
         {
             await LoadCustomerHeaderAsync();
+
+            if (CheckoutQuery == "open")
+            {
+                checkoutPaymentCanceled = PaymentQuery == "canceled";
+                showCheckoutModal = true;
+                // the address goes back to /menu, so a reload does not open the checkout again
+                Navigation.NavigateTo("menu", replace: true);
+            }
         }
     }
 
@@ -463,6 +547,13 @@
             activeOrder = orders.Data.FirstOrDefault(o =>
                 o.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled));
         }
+
+        // the points change with every order placed (Redeem) or cancelled (the used points come back)
+        var points = await OrderClient.GetMyPointsAsync();
+        if (points.Success && points.Data is not null && currentUser is not null)
+        {
+            currentUser.LoyaltyPoints = points.Data.Points;
+        }
     }
 
     private async Task LoadData()
@@ -474,6 +565,8 @@
             allAllergens = await MenuClient.GetAllergensAsync();
             allDishes = await MenuClient.GetDishesAsync();
             displayedDishes = allDishes;
+            // the cart saved from an earlier visit gets the current prices and stock
+            Cart.RefreshFrom(allDishes);
         }
         catch (Exception ex)
         {
@@ -485,9 +578,13 @@
         }
     }
 
+    // "Food" / "Drinks": the title of the categories page, shown again when going back from a category's dishes
+    private string categoriesTitle = "Menu";
+
     private void NavigateToSubcategories(CategoryType type, string title)
     {
         selectedType = type;
+        categoriesTitle = title;
         currentSectionTitle = title;
         displayedCategories = allCategories.Where(c => c.Type == type).ToList();
         currentView = MenuViewType.Categories;
@@ -496,7 +593,7 @@
     private async Task NavigateToPopularDishes()
     {
         isLoading = true;
-        currentSectionTitle = "Most popular";
+        currentSectionTitle = "Most Popular";
         displayedDishes = await MenuClient.GetPopularDishesAsync(6);
         currentView = MenuViewType.Dishes;
         isLoading = false;
@@ -516,6 +613,7 @@
         if (currentView == MenuViewType.Dishes && selectedType.HasValue)
         {
             currentView = MenuViewType.Categories;
+            currentSectionTitle = categoriesTitle;
         }
         else
         {

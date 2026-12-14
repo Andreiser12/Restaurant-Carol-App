@@ -28,4 +28,10 @@ public class OrderSettings
     public int EstimatedDeliveryMinutes { get; set; } = 60;
 
     public int LowStockThreshold { get; set; } = 500;
+
+    /// <summary>The value in RON of one loyalty point when it is used at checkout.</summary>
+    public decimal PointValue { get; set; } = 0.5m;
+
+    /// <summary>The customer can use their points only when they have at least this many.</summary>
+    public int MinPointsToRedeem { get; set; } = 50;
 }

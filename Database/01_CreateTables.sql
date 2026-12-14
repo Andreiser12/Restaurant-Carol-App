@@ -1,6 +1,8 @@
 -- =====================================================================
 -- Script 01: Creating the database and its tables (3NF)
 -- Run order for a NEW database: 01 -> 02 -> 03 -> 04
+-- For a database created before the "Redeem points" feature: 06, then 03.
+-- For a database that still has the combo menus (tables Menu / MenuDish): 07, then 03.
 -- For an EXISTING database created with the old Romanian-named scripts, run
 -- 01, then 05_MigrateFromRomanianSchema.sql, then 02 and 03.
 --
@@ -16,6 +18,10 @@
 --  * FoodCost / DeliveryCost / Discount are stored: they are the values
 --    "frozen" at the time of the order. A dish price can change later,
 --    so they do NOT functionally depend on Dish.Price.
+--  * PointsRedeemed = the loyalty points used on the order. Their value in RON is
+--    part of Discount, frozen at the time of the order: the value of a point is a
+--    setting (appsettings.json) that can change later, so Discount does NOT
+--    functionally depend on PointsRedeemed.
 -- =====================================================================
 
 IF DB_ID(N'RestaurantCarol') IS NULL
@@ -94,15 +100,6 @@ CREATE TABLE Dish (
 );
 GO
 
-CREATE TABLE Menu (
-    MenuId     INT IDENTITY(1,1) CONSTRAINT PK_Menu PRIMARY KEY,
-    Name    NVARCHAR(200) NOT NULL,
-    CategoryId INT NOT NULL,
-    CONSTRAINT FK_Menu_Category
-        FOREIGN KEY (CategoryId) REFERENCES Category(CategoryId)
-);
-GO
-
 CREATE TABLE Photo (
     PhotoId INT IDENTITY(1,1) CONSTRAINT PK_Photo PRIMARY KEY,
     DishId   INT NOT NULL,
@@ -123,18 +120,6 @@ CREATE TABLE DishAllergen (
 );
 GO
 
-CREATE TABLE MenuDish (
-    MenuId         INT NOT NULL,
-    DishId      INT NOT NULL,
-    PortionSize DECIMAL(10,2) NOT NULL CONSTRAINT CK_MenuDish_PortionSize CHECK (PortionSize > 0),
-    CONSTRAINT PK_MenuDish PRIMARY KEY (MenuId, DishId),
-    CONSTRAINT FK_MenuDish_Menu
-        FOREIGN KEY (MenuId) REFERENCES Menu(MenuId) ON DELETE CASCADE,
-    CONSTRAINT FK_MenuDish_Dish
-        FOREIGN KEY (DishId) REFERENCES Dish(DishId)
-);
-GO
-
 CREATE TABLE CustomerOrder (
     OrderId          INT IDENTITY(1,1) CONSTRAINT PK_CustomerOrder PRIMARY KEY,
     OrderCode         NVARCHAR(20) NOT NULL CONSTRAINT UQ_CustomerOrder_OrderCode UNIQUE,
@@ -149,6 +134,9 @@ CREATE TABLE CustomerOrder (
     FoodCost        DECIMAL(10,2) NOT NULL CONSTRAINT CK_CustomerOrder_FoodCost CHECK (FoodCost >= 0),
     DeliveryCost      DECIMAL(10,2) NOT NULL CONSTRAINT CK_CustomerOrder_DeliveryCost CHECK (DeliveryCost >= 0),
     Discount           DECIMAL(10,2) NOT NULL CONSTRAINT CK_CustomerOrder_Discount CHECK (Discount >= 0),
+    -- Loyalty points used on this order (their value is included in Discount).
+    PointsRedeemed     INT NOT NULL CONSTRAINT DF_CustomerOrder_PointsRedeemed DEFAULT 0
+        CONSTRAINT CK_CustomerOrder_PointsRedeemed CHECK (PointsRedeemed >= 0),
     -- Stripe payment session id; NULL = cash on delivery.
     StripePaymentId      NVARCHAR(255) NULL,
     CONSTRAINT FK_CustomerOrder_AppUser
@@ -165,19 +153,11 @@ GO
 CREATE TABLE OrderItem (
     OrderItemId INT IDENTITY(1,1) CONSTRAINT PK_OrderItem PRIMARY KEY,
     OrderId     INT NOT NULL,
-    DishId    INT NULL,
-    MenuId       INT NULL,
+    DishId    INT NOT NULL,
     Quantity     INT NOT NULL CONSTRAINT CK_OrderItem_Quantity CHECK (Quantity > 0),
     CONSTRAINT FK_OrderItem_CustomerOrder
         FOREIGN KEY (OrderId) REFERENCES CustomerOrder(OrderId) ON DELETE CASCADE,
     CONSTRAINT FK_OrderItem_Dish
-        FOREIGN KEY (DishId) REFERENCES Dish(DishId),
-    CONSTRAINT FK_OrderItem_Menu
-        FOREIGN KEY (MenuId) REFERENCES Menu(MenuId),
-    -- An order row contains either a dish or a menu (exactly one).
-    CONSTRAINT CK_OrderItem_DishOrMenu CHECK (
-        (DishId IS NOT NULL AND MenuId IS NULL) OR
-        (DishId IS NULL AND MenuId IS NOT NULL)
-    )
+        FOREIGN KEY (DishId) REFERENCES Dish(DishId)
 );
 GO

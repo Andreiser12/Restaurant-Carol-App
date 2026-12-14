@@ -16,6 +16,9 @@ public class PlaceOrderRequest
     [MinLength(1, ErrorMessage = "The cart is empty.")]
     [MaxLength(50, ErrorMessage = "An order can have at most 50 different items.")]
     public List<OrderItemRequest> Items { get; set; } = new();
+
+    /// <summary>The customer pressed Redeem: the server uses their loyalty points (how many is decided by the server).</summary>
+    public bool RedeemPoints { get; set; }
 }
 
 public class OrderItemRequest

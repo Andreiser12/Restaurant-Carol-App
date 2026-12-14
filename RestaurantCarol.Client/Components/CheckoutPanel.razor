@@ -1,0 +1,383 @@
+@* Checkout: the items, the delivery address, the summary (with Redeem for the loyalty points) and the payment.
+   It opens in a window over the menu, like the cart, the addresses and the orders. *@
+@implements IDisposable
+@inject CartService Cart
+@inject IOrderHttpClient OrderClient
+@inject IAddressHttpClient AddressClient
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<MudElement HtmlTag="div">
+    @if (infoMessage is not null)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-4">@infoMessage</MudAlert>
+    }
+
+    @if (Cart.Items.Count == 0)
+    {
+        <MudStack Spacing="3" AlignItems="AlignItems.Start">
+            <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary">The cart is empty</MudText>
+            <MudText Class="carol-empty">Add dishes from the menu, then come back here.</MudText>
+            <MudButton OnClick="() => OnClose.InvokeAsync()" Variant="Variant.Filled" Color="Color.Primary">Go to the menu</MudButton>
+        </MudStack>
+    }
+    else
+    {
+        <PanelToolbar Title="1. Your items" />
+        <MudTable T="CartItemDto" Items="Cart.Items" Dense="true" Hover="true" Elevation="0" Breakpoint="Breakpoint.Sm"
+                  aria-label="The items in the cart" Class="carol-table">
+            <HeaderContent>
+                <MudTh>Item</MudTh>
+                <MudTh Style="text-align: right">Price</MudTh>
+                <MudTh>Quantity</MudTh>
+                <MudTh Style="text-align: right">Subtotal</MudTh>
+                <MudTh></MudTh>
+            </HeaderContent>
+            <RowTemplate Context="item">
+                <MudTd DataLabel="Item">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudAvatar Size="Size.Medium">
+                            <MudImage Src="@(string.IsNullOrEmpty(item.ImagePath) ? "images/carol_logo.png" : item.ImagePath)" Alt="" />
+                        </MudAvatar>
+                        <MudText Typo="Typo.body2">@item.Name</MudText>
+                    </MudStack>
+                </MudTd>
+                <MudTd DataLabel="Price" Style="text-align: right">@item.Price.ToString("0.00") RON</MudTd>
+                <MudTd DataLabel="Quantity">
+                    <QuantityStepper Value="item.Quantity" Name="@item.Name" Max="@CartService.LimitFor(item)"
+                                     ValueChanged="q => Cart.UpdateQuantity(item.DishId, q)" AllowZero="true" />
+                </MudTd>
+                <MudTd DataLabel="Subtotal" Style="text-align: right">@item.Subtotal.ToString("0.00") RON</MudTd>
+                <MudTd>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
+                               OnClick="() => Cart.RemoveFromCart(item.DishId)">Remove</MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+
+        <MudDivider Class="my-5" />
+        <PanelToolbar Title="2. Delivery address" />
+        @if (addresses is null)
+        {
+            <LoadingText>Loading the addresses...</LoadingText>
+        }
+        else
+        {
+            @if (addresses.Count > 0)
+            {
+                <MudSelect T="int" @bind-Value="selectedAddressId" Label="Deliver to" Variant="Variant.Outlined" Class="mb-3">
+                    @foreach (var address in addresses)
+                    {
+                        <MudSelectItem T="int" Value="address.Id">@address.Text@(address.IsDefault ? " (default)" : "")</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            else
+            {
+                <MudText Class="mb-3">You have no saved address. Add one so you can order.</MudText>
+            }
+
+            <EditForm Model="newAddress" OnValidSubmit="AddAddressAsync">
+                <DataAnnotationsValidator />
+                <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="2">
+                    <MudTextField @bind-Value="newAddress.Text" For="() => newAddress.Text" Label="New address" Immediate="true"
+                                  Placeholder="Street, number, building, apartment, city" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Color="Color.Primary"
+                               Disabled="isAddingAddress" Class="mt-2 carol-nowrap">Save the address</MudButton>
+                </MudStack>
+            </EditForm>
+        }
+
+        <MudDivider Class="my-5" />
+        <PanelToolbar Title="3. Summary" />
+        @if (quote is not null)
+        {
+            @* Loyalty points: from MinPointsToRedeem up the customer can use them on this order. *@
+            @if (quote.CanRedeem)
+            {
+                <MudPaper Outlined="true" Class="pa-3 mb-4 carol-points-box">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Spacing="2">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudIcon Icon="@Icons.Material.Filled.Stars" Color="Color.Primary" />
+                            @if (redeemPoints && quote.PointsRedeemed > 0)
+                            {
+                                <MudText Typo="Typo.body2">
+                                    You use @quote.PointsRedeemed points (− @quote.PointsDiscount.ToString("0.00") RON).
+                                    @(quote.AvailablePoints - quote.PointsRedeemed) point(s) stay in your account.
+                                </MudText>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2">
+                                    You have @quote.AvailablePoints points, worth up to
+                                    @((quote.AvailablePoints * quote.PointValue).ToString("0.00")) RON on this order.
+                                </MudText>
+                            }
+                        </MudStack>
+                        @if (redeemPoints)
+                        {
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="isQuoting"
+                                       OnClick="() => SetRedeemAsync(false)">Don't use the points</MudButton>
+                        }
+                        else
+                        {
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="isQuoting"
+                                       StartIcon="@Icons.Material.Filled.Redeem" OnClick="() => SetRedeemAsync(true)">Redeem</MudButton>
+                        }
+                    </MudStack>
+                </MudPaper>
+            }
+            else if (quote.AvailablePoints > 0)
+            {
+                <MudText Typo="Typo.caption" HtmlTag="div" Class="mud-text-secondary mb-3">
+                    You have @quote.AvailablePoints point(s). From @quote.MinPointsToRedeem points you can use them here, with Redeem.
+                </MudText>
+            }
+
+            <MudStack Spacing="0" aria-label="The costs calculated by the restaurant">
+                <ProfileRow Label="Food">@quote.FoodCost.ToString("0.00") RON</ProfileRow>
+                @if (quote.Discount > 0)
+                {
+                    <ProfileRow Label="@($"Discount ({quote.DiscountReason})")">− @quote.Discount.ToString("0.00") RON</ProfileRow>
+                }
+                @if (quote.PointsDiscount > 0)
+                {
+                    <ProfileRow Label="@($"Loyalty points ({quote.PointsRedeemed})")">− @quote.PointsDiscount.ToString("0.00") RON</ProfileRow>
+                }
+                <ProfileRow Label="Delivery">@(quote.DeliveryCost == 0 ? "free" : quote.DeliveryCost.ToString("0.00") + " RON")</ProfileRow>
+                <ProfileRow Label="Total to pay">
+                    <MudText Typo="Typo.h6" Color="Color.Primary">@quote.Total.ToString("0.00") RON</MudText>
+                </ProfileRow>
+                <ProfileRow Label="Loyalty points earned">@quote.PointsToEarn</ProfileRow>
+            </MudStack>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">The prices are the ones from the current menu.</MudText>
+        }
+        else if (quoteError is null)
+        {
+            <LoadingText>Calculating the total...</LoadingText>
+        }
+
+        <MudDivider Class="my-5" />
+        <PanelToolbar Title="4. Payment method" />
+        <MudRadioGroup T="bool" @bind-Value="payOnline" aria-label="Choose the payment method">
+            <MudRadio T="bool" Value="false" Color="Color.Primary">Cash on delivery</MudRadio>
+            <MudRadio T="bool" Value="true" Color="Color.Primary">Online Card</MudRadio>
+        </MudRadioGroup>
+        @if (payOnline && quote is not null && quote.Total < MinimumCardAmount)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mt-4">
+                The total is under @MinimumCardAmount.ToString("0") RON, the minimum for a card payment. Choose cash on delivery.
+            </MudAlert>
+        }
+        @if (quoteError is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-4">@quoteError</MudAlert>
+        }
+        @if (errorMessage is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-4">@errorMessage</MudAlert>
+        }
+
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true" Class="mt-6"
+                   Disabled="@(!CanPlaceOrder)" OnClick="PlaceOrderAsync">@ButtonText</MudButton>
+    }
+</MudElement>
+
+@code {
+    private List<AddressDto>? addresses;
+    private int selectedAddressId;
+    private AddressRequest newAddress = new();
+    private bool isAddingAddress;
+
+    private OrderQuoteDto? quote;
+    private string? quoteError;
+    private string? errorMessage;
+    private bool isPlacing;
+    private bool payOnline;
+
+    // Redeem: the customer chose to use their loyalty points (the server decides how many).
+    private bool redeemPoints;
+    private bool isQuoting;
+
+    /// <summary>The same minimum as on the server (OrderContext.MinimumCardAmount): Stripe refuses smaller payments.</summary>
+    private const decimal MinimumCardAmount = 2m;
+    private string? infoMessage;
+
+    /// <summary>The customer came back from the Stripe page without paying: the cart is restored.</summary>
+    [Parameter] public bool PaymentCanceled { get; set; }
+
+    /// <summary>The order was placed (cash on delivery): the menu closes the window and shows the orders.</summary>
+    [Parameter] public EventCallback<OrderDto> OnOrderPlaced { get; set; }
+
+    /// <summary>A new address was saved here: the menu refreshes its ADDRESS panel.</summary>
+    [Parameter] public EventCallback OnAddressesChanged { get; set; }
+
+    /// <summary>"Go to the menu" with an empty cart: the menu closes the window.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>The cart is kept in the browser while the customer is on the Stripe page (the page reloads on return).</summary>
+    public const string PendingCartKey = "carol-pending-cart";
+
+    private string ButtonText =>
+        isPlacing ? (payOnline ? "Opening the payment page..." : "Sending the order...")
+        : (payOnline ? "Pay by card" : "Place the order")
+            + (quote is null ? "" : $" • {quote.Total:0.00} RON");
+
+    // Every cart change asks for a new total. If the user presses "+" 3 times quickly,
+    // the answers can arrive in a different order than the requests. We count the requests and keep only
+    // the answer to the last request sent, so we never show an old total.
+    private int quoteVersion;
+
+    private bool CanPlaceOrder =>
+        !isPlacing && !isQuoting && quote is not null && selectedAddressId > 0 && Cart.Items.Count > 0
+        && !(payOnline && quote.Total < MinimumCardAmount);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (PaymentCanceled)
+        {
+            await RestorePendingCartAsync();
+            infoMessage = "The payment was cancelled. Your cart was left unchanged.";
+        }
+
+        Cart.OnChange += OnCartChanged;
+        await Task.WhenAll(LoadAddressesAsync(), RefreshQuoteAsync());
+    }
+
+    private async Task LoadAddressesAsync()
+    {
+        var result = await AddressClient.GetMyAddressesAsync();
+        if (!result.Success)
+        {
+            errorMessage = result.Error;
+            addresses = new();
+            return;
+        }
+        addresses = result.Data ?? new();
+        selectedAddressId = (addresses.FirstOrDefault(a => a.IsDefault) ?? addresses.FirstOrDefault())?.Id ?? 0;
+    }
+
+    private async Task RefreshQuoteAsync()
+    {
+        var version = ++quoteVersion;
+        if (Cart.Items.Count == 0)
+        {
+            quote = null;
+            return;
+        }
+
+        var items = Cart.Items
+            .Select(i => new OrderItemRequest { DishId = i.DishId, Quantity = i.Quantity })
+            .ToList();
+        isQuoting = true;
+        var result = await OrderClient.GetQuoteAsync(items, redeemPoints);
+
+        if (version != quoteVersion) return; // a newer request arrived in the meantime
+
+        isQuoting = false;
+        quote = result.Success ? result.Data : null;
+        quoteError = result.Success ? null : result.Error;
+    }
+
+    private async Task SetRedeemAsync(bool redeem)
+    {
+        redeemPoints = redeem;
+        await RefreshQuoteAsync();
+    }
+
+    private void OnCartChanged()
+    {
+        // the event comes from CartService; InvokeAsync moves it onto the component's render thread
+        _ = InvokeAsync(async () =>
+        {
+            StateHasChanged();
+            await RefreshQuoteAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task AddAddressAsync()
+    {
+        isAddingAddress = true;
+        errorMessage = null;
+        var result = await AddressClient.AddAsync(newAddress);
+        isAddingAddress = false;
+
+        if (!result.Success || result.Data is null)
+        {
+            errorMessage = result.Error;
+            return;
+        }
+        newAddress = new AddressRequest();
+        await LoadAddressesAsync();
+        selectedAddressId = result.Data.Id;
+        await OnAddressesChanged.InvokeAsync();
+    }
+
+    private async Task PlaceOrderAsync()
+    {
+        if (!CanPlaceOrder) return;   // double-click protection too: the button is disabled while isPlacing = true
+
+        isPlacing = true;
+        errorMessage = null;
+
+        var request = new PlaceOrderRequest
+        {
+            AddressId = selectedAddressId,
+            Items = Cart.Items.Select(i => new OrderItemRequest { DishId = i.DishId, Quantity = i.Quantity }).ToList(),
+            RedeemPoints = redeemPoints
+        };
+        if (payOnline)
+        {
+            await StartOnlinePaymentAsync(request);
+            return;
+        }
+
+        var result = await OrderClient.PlaceOrderAsync(request);
+        isPlacing = false;
+
+        if (!result.Success || result.Data is null)
+        {
+            errorMessage = result.Error;
+            return;
+        }
+
+        Cart.Clear();
+        await OnOrderPlaced.InvokeAsync(result.Data);
+    }
+
+    private async Task StartOnlinePaymentAsync(PlaceOrderRequest request)
+    {
+        var result = await OrderClient.StartOnlinePaymentAsync(request);
+        if (!result.Success || result.Data is null)
+        {
+            isPlacing = false;
+            errorMessage = result.Error;
+            return;
+        }
+
+        // Leaving for Stripe reloads the application, so the in-memory cart would be lost.
+        await JS.InvokeVoidAsync("sessionStorage.setItem", PendingCartKey,
+            System.Text.Json.JsonSerializer.Serialize(Cart.Items));
+        Navigation.NavigateTo(result.Data.Url, forceLoad: true);
+    }
+
+    private async Task RestorePendingCartAsync()
+    {
+        var json = await JS.InvokeAsync<string?>("sessionStorage.getItem", PendingCartKey);
+        await JS.InvokeVoidAsync("sessionStorage.removeItem", PendingCartKey);
+        if (string.IsNullOrEmpty(json) || Cart.Items.Count > 0) return;
+
+        try
+        {
+            var items = System.Text.Json.JsonSerializer.Deserialize<List<CartItemDto>>(json);
+            if (items is not null) Cart.ReplaceWith(items);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // old or manually modified content: we ignore it
+        }
+    }
+
+    public void Dispose() => Cart.OnChange -= OnCartChanged;
+}

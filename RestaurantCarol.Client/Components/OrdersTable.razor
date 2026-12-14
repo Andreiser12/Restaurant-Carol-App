@@ -73,6 +73,10 @@ else
                     {
                         <MudText Typo="Typo.caption" HtmlTag="div" Class="mud-text-secondary carol-nowrap">discount @order.Discount.ToString("0.00")</MudText>
                     }
+                    @if (order.PointsRedeemed > 0)
+                    {
+                        <MudText Typo="Typo.caption" HtmlTag="div" Class="mud-text-secondary carol-nowrap">@order.PointsRedeemed points used</MudText>
+                    }
                     @if (order.DeliveryCost > 0)
                     {
                         <MudText Typo="Typo.caption" HtmlTag="div" Class="mud-text-secondary carol-nowrap">delivery @order.DeliveryCost.ToString("0.00")</MudText>

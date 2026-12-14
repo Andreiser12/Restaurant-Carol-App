@@ -23,6 +23,11 @@
     animation: carol-caption-in 0.6s ease-out;
 }
 
+/* The bullets (one per picture) in gold: MudBlazor draws the inactive ones grey, hard to see over the pictures. */
+.carol-carousel .mud-icon-button.mud-inherit-text {
+    color: var(--carol-gold) !important;
+}
+
 @keyframes carol-caption-in {
     from { opacity: 0; transform: translateY(16px); }
     to { opacity: 1; transform: translateY(0); }

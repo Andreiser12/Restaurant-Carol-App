@@ -55,6 +55,10 @@ public class RoleAccessTests
         Assert.Equal(new[] { "Chef", "Manager" }, RolesOfAction(typeof(OrdersController), nameof(OrdersController.GetAll)));
 
     [Fact]
+    public void OnlyTheCustomerSeesTheirLoyaltyPoints() =>
+        Assert.Equal(new[] { "Customer" }, RolesOfAction(typeof(OrdersController), nameof(OrdersController.GetPoints)));
+
+    [Fact]
     public void OnlyTheChefMovesTheOrdersForward() =>
         Assert.Equal(new[] { "Chef" }, RolesOfAction(typeof(OrdersController), nameof(OrdersController.ChangeStatus)));
 }

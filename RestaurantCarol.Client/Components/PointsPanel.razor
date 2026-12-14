@@ -1,0 +1,130 @@
+@* The customer's loyalty points (the window that opens from the points chip on the menu):
+   how many points they have, what they are worth and how they are earned and used.
+   Coins fall from the top while it opens (only decoration: hidden from screen readers, it does not catch clicks). *@
+@inject IOrderHttpClient OrderClient
+
+<MudElement HtmlTag="div" Class="carol-points-panel">
+    <MudElement HtmlTag="div" Class="carol-coin-rain" aria-hidden="true">
+        @foreach (var coin in Coins)
+        {
+            <MudIcon Icon="@Icons.Material.Filled.Stars" Class="carol-coin"
+                     Style="@CoinStyle(coin)" />
+        }
+    </MudElement>
+
+    <MudStack Spacing="3" Class="carol-points-content">
+        @if (info is null)
+        {
+            @if (error is null)
+            {
+                <LoadingText>Loading your points...</LoadingText>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Error">@error</MudAlert>
+            }
+        }
+        else
+        {
+            <MudStack Spacing="0" AlignItems="AlignItems.Center">
+                <MudText Typo="Typo.h2" HtmlTag="p" Color="Color.Primary" Class="carol-points-number">@info.Points</MudText>
+                <MudText Typo="Typo.h6" HtmlTag="p">loyalty points</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    worth @info.PointsValue.ToString("0.00") RON at checkout
+                </MudText>
+            </MudStack>
+
+            @if (info.CanRedeem)
+            {
+                <MudAlert Severity="Severity.Success" Icon="@Icons.Material.Filled.Redeem">
+                    You can use them now: at checkout press Redeem and the price goes down.
+                </MudAlert>
+            }
+            else
+            {
+                <MudStack Spacing="1">
+                    <MudProgressLinear Color="Color.Primary" Value="@ProgressToRedeem" Rounded="true" Size="Size.Medium"
+                                       aria-label="@($"{info.Points} of {info.MinPointsToRedeem} points")" />
+                    <MudText Typo="Typo.caption">
+                        @(info.MinPointsToRedeem - info.Points) more point(s) and you can use them at checkout.
+                    </MudText>
+                </MudStack>
+            }
+
+            <MudDivider />
+
+            <MudStack Spacing="2">
+                <MudText Typo="Typo.subtitle1" HtmlTag="h3" Color="Color.Primary">How you earn points</MudText>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start">
+                    <MudIcon Icon="@Icons.Material.Filled.ShoppingBag" Color="Color.Primary" Size="Size.Small" />
+                    <MudText Typo="Typo.body2">1 point for every @info.RonPerPoint RON you pay for an order.</MudText>
+                </MudStack>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start">
+                    <MudIcon Icon="@Icons.Material.Filled.DeliveryDining" Color="Color.Primary" Size="Size.Small" />
+                    <MudText Typo="Typo.body2">The points are added to your account when the order is delivered.</MudText>
+                </MudStack>
+            </MudStack>
+
+            <MudStack Spacing="2">
+                <MudText Typo="Typo.subtitle1" HtmlTag="h3" Color="Color.Primary">How you use them</MudText>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start">
+                    <MudIcon Icon="@Icons.Material.Filled.Redeem" Color="Color.Primary" Size="Size.Small" />
+                    <MudText Typo="Typo.body2">
+                        From @info.MinPointsToRedeem points, press Redeem at checkout.
+                        Every point takes @info.PointValue.ToString("0.00") RON off the price of the food.
+                    </MudText>
+                </MudStack>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start">
+                    <MudIcon Icon="@Icons.Material.Filled.Savings" Color="Color.Primary" Size="Size.Small" />
+                    <MudText Typo="Typo.body2">
+                        All your points are used, up to the value of the food. The points that are not needed stay in your account.
+                    </MudText>
+                </MudStack>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start">
+                    <MudIcon Icon="@Icons.Material.Filled.Undo" Color="Color.Primary" Size="Size.Small" />
+                    <MudText Typo="Typo.body2">If you cancel the order, the points you used come back.</MudText>
+                </MudStack>
+            </MudStack>
+        }
+    </MudStack>
+</MudElement>
+
+@code {
+    /// <summary>The points were read from the server (the menu updates its points chip with them).</summary>
+    [Parameter] public EventCallback<int> OnLoaded { get; set; }
+
+    private LoyaltyInfoDto? info;
+    private string? error;
+
+    private double ProgressToRedeem =>
+        info is null || info.MinPointsToRedeem <= 0 ? 0 : Math.Min(100, 100.0 * info.Points / info.MinPointsToRedeem);
+
+    private sealed record Coin(int Left, int Size, double Delay, double Duration);
+
+    // CSS needs a dot as the decimal separator: with the Romanian culture of the site, 2.2 would be
+    // written "2,2s", which the browser ignores (the coin would fall in 0 seconds).
+    private static string CoinStyle(Coin coin) => FormattableString.Invariant(
+        $"left: {coin.Left}%; font-size: {coin.Size}px; animation-delay: {coin.Delay}s; animation-duration: {coin.Duration}s;");
+
+    // Fixed positions (not random): the rain looks the same every time and the page renders the same way.
+    private static readonly Coin[] Coins =
+    {
+        new(2, 30, 0.0, 2.2), new(8, 22, 0.9, 1.9), new(14, 34, 0.3, 2.5), new(20, 24, 1.4, 2.0),
+        new(26, 28, 0.6, 2.3), new(32, 20, 0.1, 1.8), new(38, 32, 1.1, 2.4), new(44, 24, 0.4, 2.1),
+        new(50, 30, 1.6, 2.6), new(56, 22, 0.2, 1.9), new(62, 34, 0.8, 2.2), new(68, 24, 1.3, 2.0),
+        new(74, 28, 0.5, 2.4), new(80, 20, 1.0, 1.8), new(86, 32, 0.0, 2.3), new(92, 26, 0.7, 2.1),
+        new(11, 18, 1.8, 2.0), new(47, 18, 2.0, 2.2), new(71, 18, 1.9, 1.9), new(96, 22, 1.5, 2.5)
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await OrderClient.GetMyPointsAsync();
+        if (!result.Success || result.Data is null)
+        {
+            error = result.Error ?? "The points could not be loaded.";
+            return;
+        }
+        info = result.Data;
+        await OnLoaded.InvokeAsync(info.Points);
+    }
+}

@@ -28,15 +28,27 @@ GO
 -- =====================================================================
 
 -- Loyalty points are COMPUTED from orders (not stored => 3NF):
--- 1 point for every 10 RON of each non-cancelled order total.
+--   + 1 point for every 10 RON of each DELIVERED order total;
+--   - the points used (PointsRedeemed) on every order that is not cancelled.
+-- Points are earned only on delivery: otherwise someone could earn points on an order, spend them
+-- on a second order, then cancel the first one. A cancelled order gives its used points back.
+-- Never below 0: if an order that gave points is deleted after the points were used
+-- (e.g. script 07 deletes the orders with combo menus), the balance stops at 0.
 CREATE OR ALTER VIEW dbo.LoyaltyPoints
 AS
     SELECT
-        c.UserId,
-        CAST(SUM(FLOOR((c.FoodCost + c.DeliveryCost - c.Discount) / 10)) AS INT) AS Points
-    FROM dbo.CustomerOrder c
-    WHERE c.Status <> N'Cancelled'
-    GROUP BY c.UserId;
+        b.UserId,
+        CASE WHEN b.Balance < 0 THEN 0 ELSE b.Balance END AS Points
+    FROM (
+        SELECT
+            c.UserId,
+            CAST(SUM(CASE WHEN c.Status = N'Delivered'
+                          THEN FLOOR((c.FoodCost + c.DeliveryCost - c.Discount) / 10) ELSE 0 END)
+                 - SUM(c.PointsRedeemed) AS INT) AS Balance
+        FROM dbo.CustomerOrder c
+        WHERE c.Status <> N'Cancelled'
+        GROUP BY c.UserId
+    ) AS b;
 GO
 
 -- The dish together with its first photo and the list of allergens ("1,3,8").
@@ -65,7 +77,7 @@ AS
     SELECT
         c.OrderId, c.OrderCode, c.UserId, c.DeliveryAddressId,
         c.OrderDate, c.EstimatedDelivery,
-        c.FoodCost, c.DeliveryCost, c.Discount, c.Status, c.StripePaymentId,
+        c.FoodCost, c.DeliveryCost, c.Discount, c.PointsRedeemed, c.Status, c.StripePaymentId,
         u.LastName    AS CustomerLastName,
         u.FirstName AS CustomerFirstName,
         u.Phone AS CustomerPhone,
@@ -75,16 +87,14 @@ AS
     LEFT JOIN dbo.DeliveryAddress a ON a.AddressId = c.DeliveryAddressId;
 GO
 
--- The rows of an order (dish OR menu).
+-- The rows of an order, with the name of the dish.
 CREATE OR ALTER VIEW dbo.OrderItemDetails
 AS
     SELECT
-        ic.OrderItemId, ic.OrderId, ic.DishId, ic.MenuId, ic.Quantity,
-        p.Name AS DishName,
-        m.Name AS MenuName
+        ic.OrderItemId, ic.OrderId, ic.DishId, ic.Quantity,
+        p.Name AS DishName
     FROM dbo.OrderItem ic
-    LEFT JOIN dbo.Dish p ON p.DishId = ic.DishId
-    LEFT JOIN dbo.Menu m ON m.MenuId = ic.MenuId;
+    LEFT JOIN dbo.Dish p ON p.DishId = ic.DishId;
 GO
 
 -- =====================================================================
@@ -269,29 +279,18 @@ END
 GO
 
 -- The most ordered dishes (number of portions), from non-cancelled orders.
--- Portions ordered as part of menus are counted too.
 CREATE OR ALTER PROCEDURE dbo.GetTopPopularDishes
     @top INT = 3
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    WITH Portions AS (
-        SELECT ic.DishId, ic.Quantity AS PortionCount
+    WITH Totals AS (
+        SELECT ic.DishId, SUM(ic.Quantity) AS TotalPortions
         FROM dbo.OrderItem ic
         INNER JOIN dbo.CustomerOrder c ON c.OrderId = ic.OrderId
-        WHERE ic.DishId IS NOT NULL AND c.Status <> N'Cancelled'
-        UNION ALL
-        SELECT mp.DishId, ic.Quantity
-        FROM dbo.OrderItem ic
-        INNER JOIN dbo.CustomerOrder c ON c.OrderId = ic.OrderId
-        INNER JOIN dbo.MenuDish mp ON mp.MenuId = ic.MenuId
-        WHERE ic.MenuId IS NOT NULL AND c.Status <> N'Cancelled'
-    ),
-    Totals AS (
-        SELECT DishId, SUM(PortionCount) AS TotalPortions
-        FROM Portions
-        GROUP BY DishId
+        WHERE c.Status <> N'Cancelled'
+        GROUP BY ic.DishId
     )
     SELECT TOP (@top) pd.*, t.TotalPortions
     FROM Totals t
@@ -457,9 +456,6 @@ BEGIN
     IF EXISTS (SELECT 1 FROM dbo.OrderItem WHERE DishId = @dishId)
         THROW 52002, N'The dish appears in existing orders and cannot be deleted.', 1;
 
-    IF EXISTS (SELECT 1 FROM dbo.MenuDish WHERE DishId = @dishId)
-        THROW 52003, N'The dish is part of a menu and cannot be deleted.', 1;
-
     SELECT TOP 1 @deletedPhotoPathOutput = FilePath
     FROM dbo.Photo
     WHERE DishId = @dishId
@@ -599,52 +595,6 @@ END
 GO
 
 -- =====================================================================
--- MENUS (combos)
--- =====================================================================
-
-CREATE OR ALTER PROCEDURE dbo.GetMenusByCategory
-    @categoryId INT
-AS
-BEGIN
-    SET NOCOUNT ON;
-
-    SELECT m.MenuId, m.Name, m.CategoryId
-    FROM dbo.Menu m
-    WHERE m.CategoryId = @categoryId
-    ORDER BY m.Name;
-
-    SELECT mp.MenuId, mp.DishId, mp.PortionSize,
-           p.Name, p.Price, p.PortionSize AS DishPortionSize, p.StockQuantity
-    FROM dbo.MenuDish mp
-    INNER JOIN dbo.Menu m ON m.MenuId = mp.MenuId
-    INNER JOIN dbo.Dish p ON p.DishId = mp.DishId
-    WHERE m.CategoryId = @categoryId;
-END
-GO
-
-CREATE OR ALTER PROCEDURE dbo.AddMenu
-    @name    NVARCHAR(200),
-    @categoryId INT,
-    @components  dbo.MenuDishType READONLY,
-    @menuId     INT OUTPUT
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT ON;
-
-    BEGIN TRANSACTION;
-
-    INSERT INTO dbo.Menu (Name, CategoryId) VALUES (@name, @categoryId);
-    SET @menuId = SCOPE_IDENTITY();
-
-    INSERT INTO dbo.MenuDish (MenuId, DishId, PortionSize)
-    SELECT @menuId, DishId, PortionSize FROM @components;
-
-    COMMIT TRANSACTION;
-END
-GO
-
--- =====================================================================
 -- ORDERS
 -- The procedures that return orders have two result sets:
 --   1) the order headers   2) the order rows (items)
@@ -675,24 +625,16 @@ BEGIN
     IF @direction NOT IN (-1, 1)
         THROW 51021, N'The direction must be -1 or 1.', 1;
 
-    -- Total requirement per dish: ordered directly + contained in menus.
+    -- Total requirement per dish, in grams.
     -- Aggregated before the UPDATE: an UPDATE with a JOIN that finds several rows
     -- for the same dish applies only one of them.
     DECLARE @required TABLE (DishId INT PRIMARY KEY, Grams DECIMAL(12,2) NOT NULL);
     INSERT INTO @required (DishId, Grams)
-    SELECT DishId, SUM(Grams)
-    FROM (
-        SELECT pr.DishId, pr.PortionSize * ic.Quantity AS Grams
-        FROM dbo.OrderItem ic
-        INNER JOIN dbo.Dish pr ON pr.DishId = ic.DishId
-        WHERE ic.OrderId = @orderId AND ic.DishId IS NOT NULL
-        UNION ALL
-        SELECT mp.DishId, mp.PortionSize * ic.Quantity
-        FROM dbo.OrderItem ic
-        INNER JOIN dbo.MenuDish mp ON mp.MenuId = ic.MenuId
-        WHERE ic.OrderId = @orderId AND ic.MenuId IS NOT NULL
-    ) AS x
-    GROUP BY DishId;
+    SELECT pr.DishId, SUM(pr.PortionSize * ic.Quantity)
+    FROM dbo.OrderItem ic
+    INNER JOIN dbo.Dish pr ON pr.DishId = ic.DishId
+    WHERE ic.OrderId = @orderId
+    GROUP BY pr.DishId;
 
     -- UPDLOCK keeps the rows read locked until the end of the transaction.
     -- A second simultaneous order for the same dishes waits here until
@@ -732,7 +674,8 @@ CREATE OR ALTER PROCEDURE dbo.PlaceOrder
     @discount           DECIMAL(10,2),
     @orderItems       dbo.OrderItemType READONLY,
     @orderId          INT OUTPUT,
-    @stripePaymentId      NVARCHAR(255) = NULL   -- NULL = cash on delivery
+    @stripePaymentId      NVARCHAR(255) = NULL,  -- NULL = cash on delivery
+    @pointsRedeemed       INT = 0                -- loyalty points used (their value is already in @discount)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -748,15 +691,26 @@ BEGIN
                        WHERE AddressId = @deliveryAddressId AND UserId = @userId)
             THROW 51003, N'The delivery address does not belong to the user.', 1;
 
+        IF @pointsRedeemed > 0
+        BEGIN
+            -- UPDLOCK on the user's row: two orders of the same customer placed at the same time run
+            -- one after the other, so the same points cannot be spent twice.
+            DECLARE @lockedUser INT;
+            SELECT @lockedUser = UserId FROM dbo.AppUser WITH (UPDLOCK, ROWLOCK) WHERE UserId = @userId;
+
+            IF ISNULL((SELECT Points FROM dbo.LoyaltyPoints WHERE UserId = @userId), 0) < @pointsRedeemed
+                THROW 51005, N'You do not have enough loyalty points.', 1;
+        END
+
         INSERT INTO dbo.CustomerOrder (OrderCode, UserId, DeliveryAddressId, OrderDate,
-                                 EstimatedDelivery, Status, FoodCost, DeliveryCost, Discount, StripePaymentId)
+                                 EstimatedDelivery, Status, FoodCost, DeliveryCost, Discount, PointsRedeemed, StripePaymentId)
         VALUES (@orderCode, @userId, @deliveryAddressId, GETDATE(),
-                @estimatedDelivery, N'Registered', @foodCost, @deliveryCost, @discount, @stripePaymentId);
+                @estimatedDelivery, N'Registered', @foodCost, @deliveryCost, @discount, @pointsRedeemed, @stripePaymentId);
 
         SET @orderId = SCOPE_IDENTITY();
 
-        INSERT INTO dbo.OrderItem (OrderId, DishId, MenuId, Quantity)
-        SELECT @orderId, DishId, MenuId, Quantity FROM @orderItems;
+        INSERT INTO dbo.OrderItem (OrderId, DishId, Quantity)
+        SELECT @orderId, DishId, Quantity FROM @orderItems;
 
         -- Reserve the stock. If it is not enough, THROW 51000 rolls back the whole transaction,
         -- so the CustomerOrder / OrderItem rows inserted above disappear too.

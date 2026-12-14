@@ -171,8 +171,6 @@ public class MenuRepository : BaseRepository, IMenuRepository
         SqlErrorCodes.DishNotFound => new ItemNotFoundException("The dish does not exist."),
         SqlErrorCodes.DishUsedInOrders => new ValidationBadRequestException(
             "The dish appears in existing orders and cannot be deleted. You can set its stock to 0."),
-        SqlErrorCodes.DishUsedInMenus => new ValidationBadRequestException(
-            "The dish is part of a menu and cannot be deleted."),
         SqlErrorCodes.ForeignKeyViolation => new ValidationBadRequestException(
             "The category or one of the selected allergens does not exist."),
         SqlErrorCodes.UniqueConstraintViolation or SqlErrorCodes.UniqueIndexViolation =>

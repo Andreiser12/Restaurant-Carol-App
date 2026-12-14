@@ -29,7 +29,7 @@
 /* The panels of the header (cart, addresses, order status). */
 .carol-header-panel {
     text-transform: none !important;
-    min-width: 140px;
+    min-width: 120px;
     justify-content: flex-start !important;
 }
 

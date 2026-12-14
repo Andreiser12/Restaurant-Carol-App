@@ -1,7 +1,12 @@
+using System.Text.Json;
 using RestaurantCarol.Shared.DTOs.Menu;
 
 namespace RestaurantCarol.Client.Services;
 
+/// <summary>
+/// The customer's cart. It is saved in the browser (<see cref="ICartStorage"/>) after every change,
+/// so it is still there when the site is closed and opened again.
+/// </summary>
 public class CartService
 {
     /// <summary>The same limit as the server validation (OrderItemRequest.Quantity: 1-50).</summary>
@@ -18,6 +23,13 @@ public class CartService
         Math.Max(0, LimitFor(dish) - (_items.FirstOrDefault(i => i.DishId == dish.Id)?.Quantity ?? 0));
 
     private readonly List<CartItemDto> _items = new();
+    private readonly ICartStorage? _storage;
+
+    public CartService(ICartStorage? storage = null)
+    {
+        _storage = storage;
+        LoadSaved();
+    }
 
     public IReadOnlyList<CartItemDto> Items => _items.AsReadOnly();
 
@@ -99,5 +111,55 @@ public class CartService
         NotifyStateChanged();
     }
 
-    private void NotifyStateChanged() => OnChange?.Invoke();
+    /// <summary>
+    /// The saved cart may be days old: the names, prices, pictures and stock are taken again from the menu.
+    /// A dish that is no longer on the menu or is out of stock leaves the cart; a quantity over the stock is lowered.
+    /// (The total is computed on the server anyway, from the prices in the database.)
+    /// </summary>
+    public void RefreshFrom(IEnumerable<DishDto> menu)
+    {
+        if (_items.Count == 0) return;
+        var dishes = menu.ToDictionary(d => d.Id);
+        if (dishes.Count == 0) return;   // the menu could not be loaded: keep the cart as it is
+
+        foreach (var item in _items.ToList())
+        {
+            if (!dishes.TryGetValue(item.DishId, out var dish) || LimitFor(dish) == 0)
+            {
+                _items.Remove(item);
+                continue;
+            }
+            item.Name = dish.Name;
+            item.Price = dish.Price;
+            item.ImagePath = dish.ImagePath;
+            item.AvailablePortions = dish.AvailablePortions;
+            item.Quantity = Math.Min(item.Quantity, LimitFor(dish));
+        }
+        NotifyStateChanged();
+    }
+
+    private void NotifyStateChanged()
+    {
+        _storage?.Save(JsonSerializer.Serialize(_items));
+        OnChange?.Invoke();
+    }
+
+    private void LoadSaved()
+    {
+        var json = _storage?.Load();
+        if (string.IsNullOrEmpty(json)) return;
+        try
+        {
+            var saved = JsonSerializer.Deserialize<List<CartItemDto>>(json) ?? new();
+            foreach (var item in saved.Where(i => i.DishId > 0 && i.Quantity > 0))
+            {
+                item.Quantity = Math.Min(item.Quantity, LimitFor(item));
+                _items.Add(item);
+            }
+        }
+        catch (JsonException)
+        {
+            // old or manually changed content: start with an empty cart
+        }
+    }
 }

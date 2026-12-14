@@ -16,6 +16,8 @@ public class OrderDto
     /// <summary>true = paid online by card (Stripe); false = cash on delivery.</summary>
     public bool PaidOnline { get; set; }
     public int LoyaltyPoints { get; set; }
+    /// <summary>The loyalty points used on this order (their value is included in Discount).</summary>
+    public int PointsRedeemed { get; set; }
     public string CustomerName { get; set; } = string.Empty;
     public string? CustomerPhone { get; set; }
     public string DeliveryAddress { get; set; } = string.Empty;

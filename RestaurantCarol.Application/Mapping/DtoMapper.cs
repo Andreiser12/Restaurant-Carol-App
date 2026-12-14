@@ -126,6 +126,7 @@ public static class DtoMapper
         Total = order.Total,
         PaidOnline = order.IsPaidOnline,
         LoyaltyPoints = order.LoyaltyPoints,
+        PointsRedeemed = order.PointsRedeemed,
         CustomerName = $"{order.CustomerFirstName} {order.CustomerLastName}".Trim(),
         CustomerPhone = order.CustomerPhone,
         DeliveryAddress = order.DeliveryAddress,

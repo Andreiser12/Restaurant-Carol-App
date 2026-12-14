@@ -88,4 +88,80 @@ public class OrderPricingCalculatorTests
 
         Assert.Equal("foodCost", ex.ParamName);
     }
+    // ---------------------------------------------------------------- loyalty points (Redeem)
+    // Defaults: 1 point = 0.50 RON, usable from 50 points.
+
+    private const int All = OrderPricingCalculator.AllPoints;
+
+    [Fact]
+    public void UnderFiftyPoints_NothingIsRedeemed()
+    {
+        var quote = _calculator.Calculate(80m, isLoyalCustomer: false, availablePoints: 49, pointsRequested: All);
+
+        Assert.False(quote.CanRedeem);
+        Assert.Equal(0, quote.PointsRedeemed);
+        Assert.Equal(95m, quote.Total);   // 80 + 15 delivery
+    }
+
+    [Fact]
+    public void WithoutRedeem_PointsAreNotUsed_ButTheCustomerCanRedeem()
+    {
+        var quote = _calculator.Calculate(80m, isLoyalCustomer: false, availablePoints: 120);
+
+        Assert.True(quote.CanRedeem);
+        Assert.Equal(0, quote.PointsRedeemed);
+        Assert.Equal(95m, quote.Total);
+    }
+
+    [Fact]
+    public void Redeem_UsesAllThePoints_AndLowersThePrice()
+    {
+        var quote = _calculator.Calculate(80m, isLoyalCustomer: false, availablePoints: 60, pointsRequested: All);
+
+        Assert.Equal(60, quote.PointsRedeemed);
+        Assert.Equal(30m, quote.PointsDiscount);   // 60 x 0.50
+        Assert.Equal(65m, quote.Total);            // 80 - 30 + 15 delivery
+        Assert.Equal(6, quote.PointsToEarn);       // points are earned on what is paid
+    }
+
+    [Fact]
+    public void Redeem_IsCappedAtTheFoodCost_AndTheRestOfThePointsStay()
+    {
+        var quote = _calculator.Calculate(40m, isLoyalCustomer: false, availablePoints: 500, pointsRequested: All);
+
+        Assert.Equal(80, quote.PointsRedeemed);    // 40 RON / 0.50
+        Assert.Equal(40m, quote.PointsDiscount);
+        Assert.Equal(15m, quote.Total);            // only the delivery is paid
+    }
+
+    [Fact]
+    public void Redeem_NeverAddsADeliveryCost()
+    {
+        // 120 RON has free delivery; the points take it under 100, but the delivery stays free
+        var quote = _calculator.Calculate(120m, isLoyalCustomer: false, availablePoints: 100, pointsRequested: All);
+
+        Assert.Equal(0m, quote.DeliveryCost);
+        Assert.Equal(70m, quote.Total);            // 120 - 50
+    }
+
+    [Fact]
+    public void Redeem_ComesAfterThePercentageDiscount()
+    {
+        // 200 RON: 5% = 10 RON, then the points can take at most the remaining 190 RON
+        var quote = _calculator.Calculate(200m, isLoyalCustomer: false, availablePoints: 1000, pointsRequested: All);
+
+        Assert.Equal(10m, quote.Discount);
+        Assert.Equal(380, quote.PointsRedeemed);
+        Assert.Equal(0m, quote.Total);
+    }
+
+    [Fact]
+    public void Redeem_WithAnExactNumber_UsesOnlyThatMany()
+    {
+        // the online payment confirms the exact number of points chosen before paying
+        var quote = _calculator.Calculate(80m, isLoyalCustomer: false, availablePoints: 200, pointsRequested: 60);
+
+        Assert.Equal(60, quote.PointsRedeemed);
+        Assert.Equal(65m, quote.Total);
+    }
 }

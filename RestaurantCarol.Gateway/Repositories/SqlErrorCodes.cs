@@ -16,8 +16,8 @@ internal static class SqlErrorCodes
     public const int EmptyOrder = 51001;
     public const int AddressNotOwned = 51003;
     public const int AddressNotFound = 51004;
+    public const int NotEnoughPoints = 51005;
     public const int OrderNotFound = 51010;
     public const int DishNotFound = 52001;
     public const int DishUsedInOrders = 52002;
-    public const int DishUsedInMenus = 52003;
 }

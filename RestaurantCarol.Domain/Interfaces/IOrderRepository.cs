@@ -15,4 +15,6 @@ public interface IOrderRepository
     Task UpdateStatusAsync(int orderId, OrderStatus status);
     /// <summary>The number of the customer's delivered orders in the last <paramref name="days"/> days.</summary>
     Task<int> CountRecentOrdersAsync(int userId, int days);
+    /// <summary>The customer's loyalty points (earned on delivered orders, minus the ones used).</summary>
+    Task<int> GetPointsAsync(int userId);
 }
