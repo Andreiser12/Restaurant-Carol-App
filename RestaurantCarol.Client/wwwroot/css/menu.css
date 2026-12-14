@@ -1,0 +1,71 @@
+/* Restaurant Carol - the menu page: the header bar with the panels and the dish search. */
+
+.carol-menu-header {
+    padding: 12px 24px;
+    border-bottom: 2px solid var(--carol-gold);
+}
+
+/* Left | title | right. The side columns share the free space equally (1fr each),
+   so the title stays at the centre of the page whatever is on the left or on the right. */
+.carol-menu-header-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+}
+
+.carol-menu-header-left {
+    justify-self: start;
+}
+
+.carol-menu-header-right {
+    justify-self: end;
+}
+
+.carol-menu-title {
+    white-space: nowrap;
+}
+
+/* The panels of the header (cart, addresses, order status). */
+.carol-header-panel {
+    text-transform: none !important;
+    min-width: 140px;
+    justify-content: flex-start !important;
+}
+
+.carol-panel-title {
+    font-weight: 700 !important;
+    letter-spacing: 0.08em;
+}
+
+.carol-panel-subtitle {
+    max-width: 200px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.carol-back-placeholder {
+    width: 50px;
+}
+
+/* ---------- Dish search ---------- */
+.carol-search-box {
+    width: 100%;
+    max-width: 450px;
+}
+
+/* An outlined text field that is always gold: border, icon, placeholder and text,
+   not only while it has the focus. */
+.carol-gold-outline .mud-input-outlined-border,
+.carol-gold-outline:hover .mud-input-outlined-border,
+.carol-gold-outline .mud-input:hover .mud-input-outlined-border {
+    border-color: var(--carol-gold) !important;
+    border-width: 2px !important;
+}
+
+.carol-gold-outline input,
+.carol-gold-outline input::placeholder {
+    color: var(--carol-gold) !important;
+    opacity: 1 !important;   /* MudBlazor fades the placeholder (0.42) */
+}

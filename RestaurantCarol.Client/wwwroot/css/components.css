@@ -1,0 +1,108 @@
+/* Restaurant Carol - shared pieces used on many pages: cards, headers, tables, dialogs,
+   the profile menu, the cart quantities and the reCAPTCHA box. */
+
+/* ---------- Cards and headers ---------- */
+.carol-card {
+    border: 1px solid rgba(210, 175, 109, 0.35);
+    max-width: 1200px;
+}
+
+.carol-background-page .carol-card {
+    max-width: 480px;
+}
+
+.carol-page-header {
+    border-bottom: 2px solid var(--carol-gold);
+}
+
+.carol-subtitle {
+    color: #d8d8d8 !important;
+}
+
+.carol-brand-header {
+    padding: 8px 0 24px;
+}
+
+.carol-brand-logo {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    border: 2px solid var(--carol-gold);
+    object-fit: cover;
+}
+
+.carol-empty {
+    color: #bdbdbd;
+    font-style: italic;
+}
+
+/* A button that keeps its label on one line (e.g. "New category" next to the category list). */
+.carol-nowrap {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.carol-detail-row {
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(210, 175, 109, 0.2);
+}
+
+.carol-profile {
+    max-width: 560px;
+}
+
+.carol-stat {
+    border: 1px solid rgba(210, 175, 109, 0.35);
+}
+
+.carol-toolbar-search {
+    max-width: 320px;
+}
+
+/* ---------- Tables ---------- */
+.carol-table {
+    background-color: transparent !important;
+}
+
+.carol-row-selected {
+    background-color: rgba(210, 175, 109, 0.18) !important;
+}
+
+.carol-row-warning {
+    background-color: rgba(224, 160, 48, 0.12) !important;
+}
+
+/* ---------- Windows over the menu ---------- */
+/* Long content in a window over the menu (all the orders, the addresses): it scrolls inside the window. */
+.carol-dialog-scroll {
+    max-height: 70vh;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+/* The profile menu under the account button (top right of the menu). */
+.carol-profile-button .mud-button-root {
+    border-radius: 16px;
+    text-transform: none;
+}
+
+.carol-profile-popover {
+    min-width: 260px;
+    border: 1px solid var(--carol-gold);
+}
+
+/* ---------- Cart ---------- */
+.carol-qty {
+    min-width: 32px;
+}
+
+.carol-subtotal {
+    min-width: 90px;
+}
+
+/* ---------- reCAPTCHA ("I'm not a robot") ---------- */
+.captcha-box {
+    min-height: 78px;   /* the height of the Google box: the form does not "jump" when it appears */
+    display: flex;
+    justify-content: center;
+}

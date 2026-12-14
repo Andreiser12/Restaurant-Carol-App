@@ -1,0 +1,18 @@
+/* Restaurant Carol - the staff pages: menu management (the dish form). */
+
+/* The place the page scrolls to when "Add dish" is pressed (a little space above the form title). */
+.carol-dish-form {
+    scroll-margin-top: 16px;
+}
+
+/* The edit form that opens under a dish row. */
+.carol-edit-row {
+    background-color: rgba(210, 175, 109, 0.06);
+    border-left: 3px solid var(--carol-gold);
+    padding: 16px 24px !important;
+}
+
+/* The open edit form is not a row to point at: no hover highlight on it (the table rows keep theirs). */
+.mud-table-hover .mud-table-row.carol-edit-tr:hover {
+    background-color: transparent !important;
+}

@@ -1,5 +1,6 @@
-@* The dishes as round pictures with name and price; a click opens the dish details. *@
-<MudGrid Justify="Justify.Center">
+@* The dishes as round pictures with name and price; a click opens the dish details.
+   Filled from left to right: an incomplete last row starts on the left, it is not centred. *@
+<MudGrid Justify="Justify.FlexStart">
     @foreach (var dish in Dishes)
     {
         <MudItem xs="12" sm="6" md="4" @key="dish.Id">

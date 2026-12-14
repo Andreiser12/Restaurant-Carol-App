@@ -1,6 +1,6 @@
 @* A round picture with a title under it, the whole tile is one button: the category / dish circles of the menu and
    the workspace shortcuts on the account page. With Href it is a link, otherwise it raises OnClick. *@
-<MudButton Href="@Href" OnClick="OnClick" Variant="Variant.Text" Class="carol-circle-button">
+<MudButton Href="@Href" OnClick="OnClick" Variant="Variant.Text" Ripple="false" DropShadow="false" Class="carol-circle-button">
     <MudStack AlignItems="AlignItems.Center" Spacing="1" Class="carol-circle-tile">
         <MudImage Src="@(string.IsNullOrEmpty(ImageUrl) ? "images/carol_logo.png" : ImageUrl)" Alt=""
                   ObjectFit="ObjectFit.Cover" Class="carol-circle-image" />

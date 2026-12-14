@@ -86,6 +86,26 @@ public class MenuContext
         return DtoMapper.ToDto(dish);
     }
 
+    /// <summary>Adds a menu category (manager). The name must be new, whatever the letter case.</summary>
+    public async Task<CategoryDto> AddCategoryAsync(CategoryCreateRequest request)
+    {
+        var category = new Category
+        {
+            Name = request.Name.Trim(),
+            Type = DtoMapper.ToDomain(request.Type),
+            ImagePath = "images/carol_logo.png"
+        };
+        if (category.Name.Length == 0)
+            throw new ValidationBadRequestException("The name is required.");
+
+        var existing = await _menuRepository.GetCategoriesAsync();
+        if (existing.Any(c => string.Equals(c.Name, category.Name, StringComparison.OrdinalIgnoreCase)))
+            throw new ValidationBadRequestException($"A category named '{category.Name}' already exists.");
+
+        category.Id = await _menuRepository.AddCategoryAsync(category);
+        return DtoMapper.ToDto(category);
+    }
+
     private async Task EnsureNameIsFreeAsync(string name, int excludeDishId)
     {
         if (await _menuRepository.IsDishNameTakenAsync(name, excludeDishId))

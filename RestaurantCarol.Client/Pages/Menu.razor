@@ -13,47 +13,44 @@
 @* The menu has its own background: the inside of the restaurant (the other pages show the outside). *@
 <MudElement HtmlTag="div" Class="carol-interior-page">
     <MudPaper Elevation="6" Square="true" Class="carol-menu-header">
-        <MudGrid Spacing="2" Class="align-center">
-            <MudItem xs="12" md="3">
+        @* three columns: left and right have the same width, so the title in the middle is exactly at the centre of the page *@
+        <MudElement HtmlTag="div" Class="carol-menu-header-grid">
+            <MudElement HtmlTag="div" Class="carol-menu-header-left">
                 @if (currentUser?.Role == UserRole.Customer)
                 {
                     <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Stars">
                         @currentUser.LoyaltyPoints Points
                     </MudChip>
                 }
-            </MudItem>
-            <MudItem xs="12" md="3">
-                <MudText Typo="Typo.h5" HtmlTag="h1" Color="Color.Primary" Align="Align.Center">Welcome to Carol!</MudText>
-            </MudItem>
-            <MudItem xs="12" md="6">
+            </MudElement>
+            <MudText Typo="Typo.h5" HtmlTag="h1" Color="Color.Primary" Align="Align.Center" Class="carol-menu-title">Welcome to Carol!</MudText>
+            <MudElement HtmlTag="div" Class="carol-menu-header-right">
                 <MudStack Row="true" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="2">
                     @if (currentUser == null)
                     {
                         <MudButton Href="login" Variant="Variant.Filled" Color="Color.Primary">Log in</MudButton>
                         <MudButton Href="register" Variant="Variant.Outlined" Color="Color.Primary">Register</MudButton>
-                        <MudChip T="string" Href="./" Icon="@Icons.Material.Filled.Person" Variant="Variant.Text">Guest</MudChip>
+                        <MudChip T="string" Href="./" Icon="@Icons.Material.Filled.Person" Variant="Variant.Outlined" Color="Color.Primary">Guest</MudChip>
                     }
                     else if (currentUser.Role != UserRole.Customer)
                     {
-                        @* Staff (chef, delivery driver, manager) do not order: the API would answer 403 *@
-                        <HeaderPanel Title="STAFF PANEL" Subtitle="Workspace" Href="dashboard" Icon="@Icons.Material.Filled.Work" />
-                        <MudChip T="string" Icon="@Icons.Material.Filled.Logout" OnClick="HandleLogout" Variant="Variant.Text"
-                                 title="Log out">@currentUser.FirstName</MudChip>
+                        @* Staff (chef, delivery driver, manager) do not order: the API would answer 403.
+                           They have their own circles in the page instead. *@
+                        <ProfileMenu User="currentUser" OnLogout="HandleLogout" />
                     }
                     else
                     {
                         <HeaderPanel Title="CART" Subtitle="@($"{Cart.TotalCount} item(s)")" Highlight="@($"{Cart.TotalPrice:0.00} RON")"
                                      Icon="@Icons.Material.Filled.ShoppingCart" OnClick="() => showCartModal = true" />
-                        <HeaderPanel Title="ADDRESS" Subtitle="@ShortAddress" Href="addresses" Icon="@Icons.Material.Filled.Home"
+                        <HeaderPanel Title="ADDRESS" Subtitle="@ShortAddress" OnClick="() => showAddressesModal = true" Icon="@Icons.Material.Filled.Home"
                                      Tooltip="@(defaultAddress ?? "Add a delivery address")" />
-                        <HeaderPanel Title="ORDER STATUS" Href="orders" Icon="@Icons.Material.Filled.Receipt"
+                        <HeaderPanel Title="ORDER STATUS" OnClick="() => showOrdersModal = true" Icon="@Icons.Material.Filled.Receipt"
                                      Subtitle="@(activeOrder is null ? "No active orders" : $"{activeOrder.Code}: {activeOrder.Status.ToDisplayText()}")" />
-                        <MudChip T="string" Icon="@Icons.Material.Filled.Logout" OnClick="HandleLogout" Variant="Variant.Text"
-                                 title="Log out">@currentUser.FirstName</MudChip>
+                        <ProfileMenu User="currentUser" OnLogout="HandleLogout" />
                     }
                 </MudStack>
-            </MudItem>
-        </MudGrid>
+            </MudElement>
+        </MudElement>
     </MudPaper>
 
     @* 2. MAIN CONTENT AREA *@
@@ -65,14 +62,35 @@
                 <MudText Typo="Typo.h6" Color="Color.Primary">Loading the menu...</MudText>
             </MudStack>
         }
+        else if (HasStaffHub)
+        {
+            @* The start page of the staff: their places, as circles (the same rules as the [Authorize] of the pages).
+               Each page has a back arrow to here (StaffPage). *@
+            <MudGrid Justify="Justify.Center" Class="mt-6">
+                @switch (currentUser?.Role)
+                {
+                    case UserRole.Manager:
+                        <MudItem xs="12" sm="4"><CircleTile Title="Dashboard" ImageUrl="images/carol_logo.png" Href="manager" /></MudItem>
+                        <MudItem xs="12" sm="4"><CircleTile Title="Menu" ImageUrl="images/carol_logo.png" Href="dishes" /></MudItem>
+                        <MudItem xs="12" sm="4"><CircleTile Title="Activity Log" ImageUrl="images/carol_logo.png" Href="logs" /></MudItem>
+                        break;
+                    case UserRole.Chef:
+                        <MudItem xs="12" sm="4"><CircleTile Title="Kitchen" ImageUrl="images/carol_logo.png" Href="chef" /></MudItem>
+                        break;
+                    case UserRole.DeliveryDriver:
+                        <MudItem xs="12" sm="4"><CircleTile Title="Deliveries" ImageUrl="images/carol_logo.png" Href="delivery" /></MudItem>
+                        break;
+                }
+            </MudGrid>
+        }
         else if (currentView == MenuViewType.Hub)
         {
             @* VIEW A: HUB (search + the three big circles) *@
             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="4" Class="mb-4">
                 <MudImage Src="images/carol_logo.png" Alt="Logo" Class="carol-brand-logo d-none d-md-flex" />
                 <MudStack Spacing="2" Class="carol-search-box">
-                    <MudTextField @bind-Value="searchText" Placeholder="Search dishes..." Variant="Variant.Outlined"
-                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                    <MudTextField @bind-Value="searchText" Placeholder="Search dishes..." Variant="Variant.Outlined" Class="carol-gold-outline"
+                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" AdornmentColor="Color.Primary"
                                   Immediate="true" DebounceInterval="300" OnDebounceIntervalElapsed="ApplyFilters"
                                   aria-label="Search dishes" />
                     <MudStack Row="true" Spacing="2" Justify="Justify.Center">
@@ -110,6 +128,10 @@
             {
                 @* While searching, the dishes are shown directly *@
                 <MudText Typo="Typo.h5" HtmlTag="h2" Align="Align.Center" Class="my-4">Search results (@displayedDishes.Count)</MudText>
+                @if (isSearching)
+                {
+                    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mb-4" />
+                }
                 <DishGrid Dishes="displayedDishes" OnSelect="OpenDishDetails" />
             }
             else
@@ -141,7 +163,7 @@
 
             @if (currentView == MenuViewType.Categories)
             {
-                <MudGrid Justify="Justify.Center">
+                <MudGrid Justify="Justify.FlexStart">
                     @foreach (var cat in displayedCategories)
                     {
                         <MudItem xs="12" sm="6" md="4" @key="cat.Id">
@@ -199,20 +221,66 @@
                 </MudText>
             }
 
-            <MudStack Row="true" Justify="Justify.Center" Class="my-3">
-                <QuantityStepper @bind-Value="orderQuantity" Name="@selectedDish.Name" ButtonSize="Size.Medium" />
-            </MudStack>
+            @* The stock, read again from the server when the dialog opens *@
+            var remaining = Cart.RemainingFor(selectedDish);
+            @if (selectedDish.AvailablePortions == 0)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="my-3">Out of stock at the moment.</MudAlert>
+            }
+            else if (remaining == 0)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="my-3">
+                    All the available portions (@CartService.LimitFor(selectedDish)) are already in your cart.
+                </MudAlert>
+            }
+            else
+            {
+                <MudStack AlignItems="AlignItems.Center" Spacing="1" Class="my-3">
+                    <QuantityStepper @bind-Value="orderQuantity" Name="@selectedDish.Name" ButtonSize="Size.Medium" Max="@remaining" />
+                    @if (selectedDish.AvailablePortions < FewPortionsLeft)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            @selectedDish.AvailablePortions portion(s) available@(remaining < CartService.LimitFor(selectedDish) ? $", {remaining} more can be added" : "")
+                        </MudText>
+                    }
+                </MudStack>
+            }
         }
     </DialogContent>
     <DialogActions>
         @if (selectedDish is not null)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large"
-                       StartIcon="@Icons.Material.Filled.AddShoppingCart" OnClick="AddToCart">
+                       StartIcon="@Icons.Material.Filled.AddShoppingCart" OnClick="AddToCart"
+                       Disabled="@(Cart.RemainingFor(selectedDish) == 0)">
                 Add to cart • @((selectedDish.Price * orderQuantity).ToString("0.00")) RON
             </MudButton>
         }
     </DialogActions>
+</MudDialog>
+
+@* ADDRESS WINDOW: the delivery addresses, over the menu *@
+<MudDialog @bind-Visible="showAddressesModal" Options="AddressesDialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h5" Color="Color.Primary">My addresses</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudElement HtmlTag="div" Class="carol-dialog-scroll">
+            <AddressManager OnChanged="OnCustomerDataChanged" />
+        </MudElement>
+    </DialogContent>
+</MudDialog>
+
+@* ORDER STATUS WINDOW: the customer's orders, over the menu *@
+<MudDialog @bind-Visible="showOrdersModal" Options="OrdersDialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h5" Color="Color.Primary">My orders</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudElement HtmlTag="div" Class="carol-dialog-scroll">
+            <MyOrders OnChanged="OnCustomerDataChanged" />
+        </MudElement>
+    </DialogContent>
 </MudDialog>
 
 @* 4. CART DIALOG *@
@@ -240,7 +308,7 @@
                                 <MudText Typo="Typo.caption" Color="Color.Primary">@item.Price.ToString("0.00") RON</MudText>
                             </MudStack>
                             <MudSpacer />
-                            <QuantityStepper Value="item.Quantity" Name="@item.Name" AllowZero="true"
+                            <QuantityStepper Value="item.Quantity" Name="@item.Name" AllowZero="true" Max="@CartService.LimitFor(item)"
                                              ValueChanged="q => Cart.UpdateQuantity(item.DishId, q)" />
                             <MudText Typo="Typo.subtitle2" Color="Color.Primary" Align="Align.Right" Class="carol-subtotal">
                                 @item.Subtotal.ToString("0.00") RON
@@ -292,6 +360,8 @@
 
     private UserDto? currentUser;
     private bool isLoading = true;
+    private bool isSearching;   // a search / filter request is running (the hub stays on screen)
+    private int searchVersion;  // increases with every search, to ignore answers that arrive too late
 
     private List<CategoryDto> allCategories = new();
     private List<CategoryDto> displayedCategories = new();
@@ -323,10 +393,33 @@
     private static readonly DialogOptions DishDialogOptions =
         new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
 
+    // The ADDRESS and ORDER STATUS windows open over the menu, like the cart (no page change).
+    private bool showAddressesModal;
+    private bool showOrdersModal;
+
+    private static readonly DialogOptions AddressesDialogOptions =
+        new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
+
+    private static readonly DialogOptions OrdersDialogOptions =
+        new() { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true };
+
+    /// <summary>Under this many portions in stock the dish window shows how many are left.</summary>
+    private const int FewPortionsLeft = 10;
+
+    /// <summary>An address or an order changed in one of the windows: refresh the ADDRESS / ORDER STATUS panels.</summary>
+    private async Task OnCustomerDataChanged()
+    {
+        await LoadCustomerHeaderAsync();
+        StateHasChanged();
+    }
+
     private string SectionImage =>
         currentView == MenuViewType.Categories
             ? (selectedType == CategoryType.Drinks ? "images/category-drinks.png" : "images/category-food.png")
             : "images/carol_logo.png";
+
+    // The staff (manager, chef, delivery driver) see their own circles here instead of the dishes.
+    private bool HasStaffHub => currentUser is not null && currentUser.Role != UserRole.Customer;
 
     private bool IsFiltering => !string.IsNullOrWhiteSpace(searchText) || selectedAllergenIds.Count > 0;
 
@@ -432,14 +525,26 @@
         }
     }
 
+    /// <summary>
+    /// Search / allergen filter. It does NOT use isLoading: that would replace the whole hub (search bar included)
+    /// with the loading spinner, and the search bar would lose the focus while the user is typing.
+    /// The previous results stay on screen, with a thin progress bar above them.
+    /// </summary>
     private async Task ApplyFilters()
     {
-        isLoading = true;
-        displayedDishes = await MenuClient.GetDishesAsync(
+        var version = ++searchVersion;
+        isSearching = true;
+        var dishes = await MenuClient.GetDishesAsync(
             search: searchText,
             excludedAllergenIds: selectedAllergenIds.ToList()
         );
-        isLoading = false;
+
+        // While waiting, the user may have typed more: only the answer of the newest search is shown
+        // (an older answer arriving late must not replace newer results).
+        if (version != searchVersion) return;
+
+        displayedDishes = dishes;
+        isSearching = false;
     }
 
     private async Task ToggleAllergen(int allergenId)
@@ -463,10 +568,19 @@
         await ApplyFilters();
     }
 
-    private void OpenDishDetails(DishDto dish)
+    private async Task OpenDishDetails(DishDto dish)
     {
         selectedDish = dish;
         orderQuantity = 1;
+
+        // The list was loaded when the page opened; meanwhile other customers may have ordered.
+        // Read the dish again, so the maximum quantity is based on the stock as it is now.
+        var fresh = await MenuClient.GetDishByIdAsync(dish.Id);
+        if (fresh is not null && selectedDish?.Id == dish.Id)
+        {
+            selectedDish = fresh;
+            orderQuantity = Math.Clamp(orderQuantity, 1, Math.Max(1, Cart.RemainingFor(fresh)));
+        }
     }
 
     private void CloseDishDetails()
@@ -477,9 +591,9 @@
 
     private void AddToCart()
     {
-        if (selectedDish != null)
+        if (selectedDish != null && Cart.RemainingFor(selectedDish) > 0)
         {
-            Cart.AddToCart(selectedDish, orderQuantity);
+            Cart.AddToCart(selectedDish, Math.Min(orderQuantity, Cart.RemainingFor(selectedDish)));
             CloseDishDetails();
         }
     }

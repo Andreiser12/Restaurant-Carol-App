@@ -1,0 +1,58 @@
+@*
+    The frame of the manager's pages (Dashboard, Menu management, Activity log): they look like the menu they are opened from.
+    The same header ("Welcome to Carol!" + the profile button) and the same title row as a menu section:
+    the back arrow on the left (back to the three circles), the round picture and the title in the middle.
+*@
+@inject IAuthHttpClient AuthClient
+@inject NavigationManager Navigation
+
+<MudElement HtmlTag="div" Class="carol-interior-page">
+    <MudPaper Elevation="6" Square="true" Class="carol-menu-header">
+        <MudElement HtmlTag="div" Class="carol-menu-header-grid">
+            <MudElement HtmlTag="div" Class="carol-menu-header-left" />
+            <MudText Typo="Typo.h5" HtmlTag="div" Color="Color.Primary" Align="Align.Center" Class="carol-menu-title">Welcome to Carol!</MudText>
+            <MudElement HtmlTag="div" Class="carol-menu-header-right">
+                @if (user is not null)
+                {
+                    <ProfileMenu User="user" OnLogout="HandleLogout" />
+                }
+            </MudElement>
+        </MudElement>
+    </MudPaper>
+
+    <MudContainer MaxWidth="MaxWidth.Large" Class="carol-menu-content py-6">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="mb-4">
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Color="Color.Primary" Variant="Variant.Outlined"
+                           Size="Size.Large" aria-label="Back" Href="menu" />
+            <MudSpacer />
+            <MudStack AlignItems="AlignItems.Center" Spacing="1">
+                <MudAvatar Size="Size.Large">
+                    <MudImage Src="@ImageUrl" Alt="" />
+                </MudAvatar>
+                <MudText Typo="Typo.h4" HtmlTag="h1" Color="Color.Primary">@Title</MudText>
+            </MudStack>
+            <MudSpacer />
+            <MudElement HtmlTag="span" Class="carol-back-placeholder" />
+        </MudStack>
+
+        <MudPaper Elevation="8" Class="carol-card pa-4 pa-sm-6">
+            @ChildContent
+        </MudPaper>
+    </MudContainer>
+</MudElement>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string ImageUrl { get; set; } = string.Empty;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private UserDto? user;
+
+    protected override async Task OnInitializedAsync() => user = await AuthClient.GetCurrentUserAsync();
+
+    private async Task HandleLogout()
+    {
+        await AuthClient.LogoutAsync();
+        Navigation.NavigateTo("/");
+    }
+}

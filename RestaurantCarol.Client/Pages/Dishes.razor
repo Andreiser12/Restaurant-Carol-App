@@ -1,124 +1,22 @@
 @page "/dishes"
-@attribute [Authorize(Roles = "Chef,Manager")]
+@attribute [Authorize(Roles = "Manager")]
 @inject IMenuHttpClient MenuClient
 @inject IDishAdminHttpClient DishAdminClient
 @inject IDialogService Dialogs
+@inject IJSRuntime JS
 
 <PageTitle>Menu management - Restaurant Carol</PageTitle>
 
-<PageHeader Title="Menu management" Subtitle="Add, edit and delete dishes">
-    <NavLinkButton Href="chef" Icon="@Icons.Material.Filled.SoupKitchen">Kitchen</NavLinkButton>
-</PageHeader>
-
-<PagePanel>
+@* Opened from the three circles of the menu: the same look, with a back arrow (see StaffPage). *@
+<StaffPage Title="Menu" ImageUrl="images/carol_logo.png">
     <StatusMessage @bind-Text="message" IsError="messageIsError" />
 
-    @if (showForm)
+    @* A new dish is filled in above the table; an existing one is edited right under its row (see ChildRowContent). *@
+    @if (showForm && editingId is null)
     {
-        <PanelToolbar Title="@(editingId is null ? "New dish" : $"Edit: {editingName}")" />
-        @* The same [Required], [Range], [RegularExpression] attributes from DishUpsertRequest
-           run here in the browser and again on the server. The browser helps the user,
-           the server protects the data (requests can be sent without this page too). *@
-        <EditForm Model="form" OnValidSubmit="SaveAsync">
-            <DataAnnotationsValidator />
-            <MudGrid Spacing="3">
-                <MudItem xs="12" md="6">
-                    <MudTextField @bind-Value="form.Name" For="() => form.Name" Label="Name" Variant="Variant.Outlined" Immediate="true" />
-                </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudSelect T="int" @bind-Value="form.CategoryId" For="() => form.CategoryId" Label="Category" Variant="Variant.Outlined">
-                        <MudSelectItem T="int" Value="0">Choose the category</MudSelectItem>
-                        @foreach (var category in categories.OrderBy(c => c.Type).ThenBy(c => c.Name))
-                        {
-                            <MudSelectItem T="int" Value="category.Id">@(category.Type == CategoryType.Food ? "Food" : "Drinks") / @category.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudNumericField T="decimal" @bind-Value="form.Price" For="() => form.Price" Label="Price (RON)" Step="0.5m"
-                                     Variant="Variant.Outlined" Immediate="true" />
-                </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudNumericField T="int" @bind-Value="form.PortionSize" For="() => form.PortionSize" Label="Portion (g or ml)"
-                                     Variant="Variant.Outlined" Immediate="true" />
-                </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudNumericField T="int" @bind-Value="form.TotalStock" For="() => form.TotalStock" Label="Total stock (g or ml)"
-                                     HelperText="@(form.PortionSize > 0 ? $"enough for {form.TotalStock / form.PortionSize} portions" : null)"
-                                     Variant="Variant.Outlined" Immediate="true" />
-                </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudStack Spacing="2">
-                        <MudText Typo="Typo.subtitle2" Color="Color.Primary">Image</MudText>
-                        <MudFileUpload T="IBrowserFile" FilesChanged="UploadImageAsync" Accept="@FileUploadRules.AcceptAttribute"
-                                       Disabled="isUploading">
-                            <CustomContent Context="upload">
-                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudUpload"
-                                           Disabled="isUploading" OnClick="@upload.OpenFilePickerAsync">
-                                    @(isUploading ? "Uploading the image..." : "Upload an image")
-                                </MudButton>
-                            </CustomContent>
-                        </MudFileUpload>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">JPG, PNG or WEBP, at most @FileUploadRules.MaxFileSizeMegabytes MB.</MudText>
-                        @if (uploadError is not null)
-                        {
-                            <MudAlert Severity="Severity.Error" Dense="true">@uploadError</MudAlert>
-                        }
-                        <MudTextField @bind-Value="form.ImageFileName" For="() => form.ImageFileName" Immediate="true"
-                                      Label="or the name of an image from the images folder" Placeholder="e.g. pizza-carol.png"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense" />
-                        @if (!string.IsNullOrEmpty(uploadPreviewUrl))
-                        {
-                            <MudImage Src="@uploadPreviewUrl" Alt="Preview of the uploaded image" Height="140" ObjectFit="ObjectFit.Cover"
-                                      Elevation="2" Class="rounded-lg" />
-                        }
-                    </MudStack>
-                </MudItem>
-                <MudItem xs="12" md="6">
-                    <MudTextField @bind-Value="form.Description" For="() => form.Description" Label="Description" Lines="6"
-                                  Variant="Variant.Outlined" Immediate="true" />
-                </MudItem>
-
-                <MudItem xs="12">
-                    <MudText Typo="Typo.subtitle2" Color="Color.Primary">Nutritional values per portion (optional)</MudText>
-                </MudItem>
-                <MudItem xs="6" sm="4" md="2">
-                    <MudNumericField T="int?" @bind-Value="form.Calories" For="() => form.Calories" Label="Calories (kcal)" Variant="Variant.Outlined" Immediate="true" />
-                </MudItem>
-                <MudItem xs="6" sm="4" md="2">
-                    <MudNumericField T="decimal?" @bind-Value="form.Proteins" For="() => form.Proteins" Label="Protein (g)" Variant="Variant.Outlined" Immediate="true" />
-                </MudItem>
-                <MudItem xs="6" sm="4" md="2">
-                    <MudNumericField T="decimal?" @bind-Value="form.Fats" For="() => form.Fats" Label="Fat (g)" Variant="Variant.Outlined" Immediate="true" />
-                </MudItem>
-                <MudItem xs="6" sm="4" md="3">
-                    <MudNumericField T="decimal?" @bind-Value="form.Carbohydrates" For="() => form.Carbohydrates" Label="Carbohydrates (g)" Variant="Variant.Outlined" Immediate="true" />
-                </MudItem>
-                <MudItem xs="6" sm="4" md="3">
-                    <MudNumericField T="decimal?" @bind-Value="form.Salt" For="() => form.Salt" Label="Salt (g)" Variant="Variant.Outlined" Immediate="true" />
-                </MudItem>
-
-                <MudItem xs="12">
-                    <MudText Typo="Typo.subtitle2" Color="Color.Primary">Allergens</MudText>
-                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="0">
-                        @foreach (var allergen in allergens)
-                        {
-                            <MudCheckBox T="bool" Value="form.AllergenIds.Contains(allergen.Id)" Color="Color.Primary"
-                                         ValueChanged="isChecked => ToggleAllergen(allergen.Id, isChecked)" Label="@allergen.Name" />
-                        }
-                    </MudStack>
-                </MudItem>
-
-                <MudItem xs="12">
-                    <MudStack Row="true" Spacing="2">
-                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="isSaving">
-                            @(isSaving ? "Saving..." : editingId is null ? "Add the dish" : "Save the changes")
-                        </MudButton>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseForm">Cancel</MudButton>
-                    </MudStack>
-                </MudItem>
-            </MudGrid>
-        </EditForm>
+        <MudElement HtmlTag="div" Class="carol-dish-form" />
+        <PanelToolbar Title="New dish" />
+        @DishForm
         <MudDivider Class="my-6" />
     }
 
@@ -126,7 +24,7 @@
         <MudTextField @bind-Value="filter" Placeholder="Search by name or category" aria-label="Search dish" Immediate="true"
                       Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
                       AdornmentIcon="@Icons.Material.Filled.Search" Class="carol-toolbar-search" />
-        @if (!showForm)
+        @if (!(showForm && editingId is null))
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="StartAdd">Add dish</MudButton>
         }
@@ -175,14 +73,66 @@
                 <MudTd DataLabel="Allergens">@(dish.Allergens.Count == 0 ? "—" : string.Join(", ", dish.Allergens.Select(a => a.Name)))</MudTd>
                 <MudTd DataLabel="Actions">
                     <MudStack Row="true" Spacing="1">
-                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => StartEdit(dish)">Edit</MudButton>
+                        @if (editingId == dish.Id)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" EndIcon="@Icons.Material.Filled.ExpandLess"
+                                       OnClick="CloseForm">Close</MudButton>
+                        }
+                        else
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" EndIcon="@Icons.Material.Filled.ExpandMore"
+                                       OnClick="() => StartEdit(dish)">Edit</MudButton>
+                        }
                         <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => DeleteAsync(dish)">Delete</MudButton>
                     </MudStack>
                 </MudTd>
             </RowTemplate>
+            @* "Edit" opens the dish's data right under its row, like a drop-down; "Close" (or Cancel / Save) folds it back. *@
+            <ChildRowContent Context="dish">
+                @if (showForm && editingId == dish.Id)
+                {
+                    <MudTr Class="carol-edit-tr">
+                        <MudTd colspan="7" Class="carol-edit-row">
+                            <MudElement HtmlTag="div" Class="carol-dish-form" />
+                            @DishForm
+                        </MudTd>
+                    </MudTr>
+                }
+            </ChildRowContent>
         </MudTable>
     }
-</PagePanel>
+</StaffPage>
+
+@* NEW CATEGORY: a small window over the dish form; the new category is selected for the dish. *@
+<MudDialog @bind-Visible="showNewCategory" Options="NewCategoryOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6" Color="Color.Primary">New category</MudText>
+    </TitleContent>
+    <DialogContent>
+        <EditForm Model="newCategory" OnValidSubmit="SaveCategoryAsync">
+            <DataAnnotationsValidator />
+            <MudStack Spacing="3">
+                @if (!string.IsNullOrEmpty(categoryError))
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true">@categoryError</MudAlert>
+                }
+                <MudTextField @bind-Value="newCategory.Name" For="() => newCategory.Name" Label="Name" Variant="Variant.Outlined"
+                              Immediate="true" AutoFocus="true" />
+                <MudText Typo="Typo.caption" Color="Color.Primary">Section of the menu</MudText>
+                <MudRadioGroup T="CategoryType" @bind-Value="newCategory.Type">
+                    <MudRadio T="CategoryType" Value="CategoryType.Food" Color="Color.Primary">Food</MudRadio>
+                    <MudRadio T="CategoryType" Value="CategoryType.Drinks" Color="Color.Primary">Drinks</MudRadio>
+                </MudRadioGroup>
+                <MudStack Row="true" Spacing="2" Justify="Justify.FlexEnd">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => showNewCategory = false">Cancel</MudButton>
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="isSavingCategory">
+                        @(isSavingCategory ? "Adding..." : "Add the category")
+                    </MudButton>
+                </MudStack>
+            </MudStack>
+        </EditForm>
+    </DialogContent>
+</MudDialog>
 
 @code {
     /// <summary>Opens the edit form directly (link from the manager panel: /dishes?edit=5).</summary>
@@ -203,6 +153,15 @@
     private string? uploadPreviewUrl;
 
     private string filter = string.Empty;
+
+    // the "New category" window
+    private bool showNewCategory;
+    private CategoryCreateRequest newCategory = new();
+    private bool isSavingCategory;
+    private string? categoryError;
+
+    private static readonly DialogOptions NewCategoryOptions =
+        new() { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseButton = true };
     private string? message;
     private bool messageIsError;
 
@@ -223,7 +182,37 @@
         allergens = await allergensTask;
 
         if (EditId is int id && dishes?.FirstOrDefault(d => d.Id == id) is { } dish)
+        {
             StartEdit(dish);
+            scrollToForm = true;
+        }
+    }
+
+    private void OpenNewCategory()
+    {
+        newCategory = new CategoryCreateRequest();
+        categoryError = null;
+        showNewCategory = true;
+    }
+
+    private async Task SaveCategoryAsync()
+    {
+        isSavingCategory = true;
+        categoryError = null;
+        var result = await DishAdminClient.AddCategoryAsync(newCategory);
+        isSavingCategory = false;
+
+        if (!result.Success || result.Data is null)
+        {
+            categoryError = result.Error ?? "The category could not be added.";
+            return;
+        }
+
+        // the list is read again (the menu shows the same list), and the new category is chosen for the dish
+        categories = await MenuClient.GetCategoriesAsync();
+        form.CategoryId = result.Data.Id;
+        showNewCategory = false;
+        ShowMessage($"The category '{result.Data.Name}' was added.", false);
     }
 
     private async Task LoadDishesAsync()
@@ -245,6 +234,7 @@
         editingName = null;
         showForm = true;
         message = null;
+        scrollToForm = true;
     }
 
     private void StartEdit(DishDto dish)
@@ -271,7 +261,130 @@
         editingName = dish.Name;
         showForm = true;
         message = null;
+        uploadError = null;
+        uploadPreviewUrl = null;
     }
+
+    // Set by StartAdd and by the /dishes?edit=5 link: once the form is drawn, the page scrolls to it.
+    // ("Edit" on a row does not move the page: the form opens right under the row the user is looking at.)
+    private bool scrollToForm;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!scrollToForm) return;
+        scrollToForm = false;
+        await JS.InvokeVoidAsync("carolScroll.toTop", ".carol-dish-form");
+    }
+
+    /// <summary>The dish form, drawn above the table (new dish) or under the edited row.</summary>
+    // The same [Required], [Range], [RegularExpression] attributes from DishUpsertRequest
+    // run here in the browser and again on the server. The browser helps the user,
+    // the server protects the data (requests can be sent without this page too).
+    private RenderFragment DishForm => @<EditForm Model="form" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+        <MudGrid Spacing="3">
+            <MudItem xs="12" md="6">
+                <MudTextField @bind-Value="form.Name" For="() => form.Name" Label="Name" Variant="Variant.Outlined" Immediate="true" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                    <MudSelect T="int" @bind-Value="form.CategoryId" For="() => form.CategoryId" Label="Category" Variant="Variant.Outlined"
+                               Class="flex-grow-1">
+                        <MudSelectItem T="int" Value="0">Choose the category</MudSelectItem>
+                        @foreach (var category in categories.OrderBy(c => c.Type).ThenBy(c => c.Name))
+                        {
+                            <MudSelectItem T="int" Value="category.Id">@(category.Type == CategoryType.Food ? "Food" : "Drinks") / @category.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="OpenNewCategory" Class="carol-nowrap">New category</MudButton>
+                </MudStack>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudNumericField T="decimal" @bind-Value="form.Price" For="() => form.Price" Label="Price (RON)" Step="0.5m"
+                                 Variant="Variant.Outlined" Immediate="true" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudNumericField T="int" @bind-Value="form.PortionSize" For="() => form.PortionSize" Label="Portion (g or ml)"
+                                 Variant="Variant.Outlined" Immediate="true" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudNumericField T="int" @bind-Value="form.TotalStock" For="() => form.TotalStock" Label="Total stock (g or ml)"
+                                 HelperText="@(form.PortionSize > 0 ? $"enough for {form.TotalStock / form.PortionSize} portions" : null)"
+                                 Variant="Variant.Outlined" Immediate="true" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudStack Spacing="2">
+                    <MudText Typo="Typo.subtitle2" Color="Color.Primary">Image</MudText>
+                    <MudFileUpload T="IBrowserFile" FilesChanged="UploadImageAsync" Accept="@FileUploadRules.AcceptAttribute"
+                                   Disabled="isUploading">
+                        <CustomContent Context="upload">
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudUpload"
+                                       Disabled="isUploading" OnClick="@upload.OpenFilePickerAsync">
+                                @(isUploading ? "Uploading the image..." : "Upload an image")
+                            </MudButton>
+                        </CustomContent>
+                    </MudFileUpload>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">JPG, PNG or WEBP, at most @FileUploadRules.MaxFileSizeMegabytes MB.</MudText>
+                    @if (uploadError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" Dense="true">@uploadError</MudAlert>
+                    }
+                    <MudTextField @bind-Value="form.ImageFileName" For="() => form.ImageFileName" Immediate="true"
+                                  Label="or the name of an image from the images folder" Placeholder="e.g. pizza-carol.png"
+                                  Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    @if (!string.IsNullOrEmpty(uploadPreviewUrl))
+                    {
+                        <MudImage Src="@uploadPreviewUrl" Alt="Preview of the uploaded image" Height="140" ObjectFit="ObjectFit.Cover"
+                                  Elevation="2" Class="rounded-lg" />
+                    }
+                </MudStack>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudTextField @bind-Value="form.Description" For="() => form.Description" Label="Description" Lines="6"
+                              Variant="Variant.Outlined" Immediate="true" />
+            </MudItem>
+
+            <MudItem xs="12">
+                <MudText Typo="Typo.subtitle2" Color="Color.Primary">Nutritional values per portion (optional)</MudText>
+            </MudItem>
+            <MudItem xs="6" sm="4" md="2">
+                <MudNumericField T="int?" @bind-Value="form.Calories" For="() => form.Calories" Label="Calories (kcal)" Variant="Variant.Outlined" Immediate="true" />
+            </MudItem>
+            <MudItem xs="6" sm="4" md="2">
+                <MudNumericField T="decimal?" @bind-Value="form.Proteins" For="() => form.Proteins" Label="Protein (g)" Variant="Variant.Outlined" Immediate="true" />
+            </MudItem>
+            <MudItem xs="6" sm="4" md="2">
+                <MudNumericField T="decimal?" @bind-Value="form.Fats" For="() => form.Fats" Label="Fat (g)" Variant="Variant.Outlined" Immediate="true" />
+            </MudItem>
+            <MudItem xs="6" sm="4" md="3">
+                <MudNumericField T="decimal?" @bind-Value="form.Carbohydrates" For="() => form.Carbohydrates" Label="Carbohydrates (g)" Variant="Variant.Outlined" Immediate="true" />
+            </MudItem>
+            <MudItem xs="6" sm="4" md="3">
+                <MudNumericField T="decimal?" @bind-Value="form.Salt" For="() => form.Salt" Label="Salt (g)" Variant="Variant.Outlined" Immediate="true" />
+            </MudItem>
+
+            <MudItem xs="12">
+                <MudText Typo="Typo.subtitle2" Color="Color.Primary">Allergens</MudText>
+                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="3">
+                    @foreach (var allergen in allergens)
+                    {
+                        <MudCheckBox T="bool" Value="form.AllergenIds.Contains(allergen.Id)" Color="Color.Primary"
+                                     ValueChanged="isChecked => ToggleAllergen(allergen.Id, isChecked)" Label="@allergen.Name" />
+                    }
+                </MudStack>
+            </MudItem>
+
+            <MudItem xs="12">
+                <MudStack Row="true" Spacing="2">
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="isSaving">
+                        @(isSaving ? "Saving..." : editingId is null ? "Add the dish" : "Save the changes")
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseForm">Cancel</MudButton>
+                </MudStack>
+            </MudItem>
+        </MudGrid>
+    </EditForm>;
 
     private void CloseForm()
     {

@@ -1,10 +1,19 @@
 /* =====================================================================
-   Restaurant Carol - global styles.
+   Restaurant Carol - base styles: colours, page backgrounds and the Blazor error bar.
    The UI is built only from MudBlazor components; colours, fonts and corner radius
-   come from the MudBlazor theme (Layout/CarolTheme.cs). These rules only add what the
-   theme does not cover: the background picture, round pictures and a few sizes.
-   They are global (not .razor.css): a class set on a MudBlazor component lands on the
-   elements rendered by that component, which CSS isolation of the page does not reach.
+   come from the MudBlazor theme (Layout/CarolTheme.cs). The CSS files only add what the
+   theme does not cover. They are global (not .razor.css): a class set on a MudBlazor
+   component lands on the elements rendered by that component, which CSS isolation
+   of the page does not reach.
+
+   The files, in the order index.html loads them:
+     app.css         colours, page backgrounds, error bar
+     components.css  cards, headers, tables, dialogs, profile menu, cart, reCAPTCHA
+     circles.css     the round pictures (categories, dishes, staff pages)
+     carousel.css    the home page slideshow
+     menu.css        the menu header bar and the dish search
+     staff.css       menu management (the dish form)
+     responsive.css  tablets, phones, reduced motion (last, so it can override the others)
    ===================================================================== */
 
 :root {
@@ -19,10 +28,20 @@ html, body {
     background-color: var(--carol-dark-bg);
 }
 
-/* ---------- Page background ---------- */
+/* ---------- Page backgrounds ---------- */
+/* Outside the restaurant: home, login, register, staff pages. */
 .carol-main {
     min-height: 100vh;
     background-image: linear-gradient(rgba(20, 16, 16, 0.55), rgba(20, 16, 16, 0.55)), url('../images/carol_background.jpg');
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+}
+
+/* The inside of the restaurant: background of the menu, My addresses and My orders. */
+.carol-interior-page {
+    min-height: 100vh;
+    background-image: linear-gradient(rgba(30, 28, 29, 0.70), rgba(30, 28, 29, 0.70)), url('../images/interior_background.jpg');
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
@@ -38,223 +57,6 @@ html, body {
     display: flex !important;
     align-items: center;
     justify-content: center;
-}
-
-/* ---------- Cards and headers ---------- */
-.carol-card {
-    border: 1px solid rgba(210, 175, 109, 0.35);
-    max-width: 1200px;
-}
-
-.carol-background-page .carol-card {
-    max-width: 480px;
-}
-
-.carol-page-header {
-    border-bottom: 2px solid var(--carol-gold);
-}
-
-.carol-subtitle {
-    color: #d8d8d8 !important;
-}
-
-.carol-brand-header {
-    padding: 8px 0 24px;
-}
-
-.carol-brand-logo {
-    width: 96px;
-    height: 96px;
-    border-radius: 50%;
-    border: 2px solid var(--carol-gold);
-    object-fit: cover;
-}
-
-.carol-empty {
-    color: #bdbdbd;
-    font-style: italic;
-}
-
-.carol-nowrap {
-    white-space: nowrap;
-}
-
-.carol-detail-row {
-    padding: 8px 0;
-    border-bottom: 1px solid rgba(210, 175, 109, 0.2);
-}
-
-.carol-profile {
-    max-width: 560px;
-}
-
-.carol-stat {
-    border: 1px solid rgba(210, 175, 109, 0.35);
-}
-
-.carol-toolbar-search {
-    max-width: 320px;
-}
-
-/* ---------- Tables ---------- */
-.carol-table {
-    background-color: transparent !important;
-}
-
-.carol-row-selected {
-    background-color: rgba(210, 175, 109, 0.18) !important;
-}
-
-.carol-row-warning {
-    background-color: rgba(224, 160, 48, 0.12) !important;
-}
-
-/* ---------- Home page carousel ---------- */
-.carol-carousel {
-    height: 380px;
-    border-radius: 12px;
-    overflow: hidden;
-    border: 2px solid var(--carol-gold);
-}
-
-.carol-carousel-image {
-    width: 100%;
-    height: 100%;
-}
-
-.carol-carousel-caption {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    padding: 16px 24px 32px;
-    background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
-    animation: carol-caption-in 0.6s ease-out;
-}
-
-@keyframes carol-caption-in {
-    from { opacity: 0; transform: translateY(16px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-/* ---------- The inside of the restaurant: background of the menu, My addresses and My orders ---------- */
-.carol-interior-page {
-    min-height: 100vh;
-    background-image: linear-gradient(rgba(30, 28, 29, 0.70), rgba(30, 28, 29, 0.70)), url('../images/interior_background.jpg');
-    background-size: cover;
-    background-position: center;
-    background-attachment: fixed;
-}
-
-/* ---------- Menu: header bar ---------- */
-.carol-menu-header {
-    padding: 12px 24px;
-    border-bottom: 2px solid var(--carol-gold);
-}
-
-.carol-header-panel {
-    text-transform: none !important;
-    min-width: 140px;
-    justify-content: flex-start !important;
-}
-
-.carol-panel-title {
-    font-weight: 700 !important;
-    letter-spacing: 0.08em;
-}
-
-.carol-panel-subtitle {
-    max-width: 200px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.carol-search-box {
-    width: 100%;
-    max-width: 450px;
-}
-
-.carol-back-placeholder {
-    width: 50px;
-}
-
-/* ---------- Round pictures (categories, dishes, workspace) ---------- */
-.carol-circle-button {
-    padding: 8px !important;
-    border-radius: 16px !important;
-    text-transform: none !important;
-    color: inherit !important;
-    display: flex !important;     /* centred in its grid cell, also on phones (one tile per row) */
-    width: fit-content;
-    margin-inline: auto;
-}
-
-.carol-circle-image {
-    width: 220px;
-    height: 220px;
-    border-radius: 50%;
-    border: 3px solid #3A3A3A;
-    transition: border-color 0.2s, transform 0.2s;
-}
-
-.carol-circle-button:hover .carol-circle-image,
-.carol-circle-button:focus-visible .carol-circle-image {
-    border-color: var(--carol-gold);
-    transform: scale(1.03);
-}
-
-.carol-circle-title {
-    text-shadow: 0 2px 8px #000;
-}
-
-.carol-dish-image {
-    width: 220px;
-    height: 220px;
-    border-radius: 50%;
-    border: 3px solid var(--carol-gold);
-}
-
-.carol-qty {
-    min-width: 32px;
-}
-
-.carol-subtotal {
-    min-width: 90px;
-}
-
-/* ---------- Activity log ---------- */
-.carol-log-view {
-    max-height: 60vh;
-    overflow: auto;
-    background-color: #1f1c1d !important;
-}
-
-.carol-log-line {
-    font-family: Consolas, "Courier New", monospace !important;
-    white-space: pre-wrap;
-    word-break: break-word;
-}
-
-/* ---------- reCAPTCHA ("I'm not a robot") ---------- */
-.captcha-box {
-    min-height: 78px;   /* the height of the Google box: the form does not "jump" when it appears */
-    display: flex;
-    justify-content: center;
-}
-
-/* ---------- Phone ---------- */
-@media (max-width: 600px) {
-    .carol-carousel { height: 240px; }
-    .carol-circle-image, .carol-dish-image { width: 160px; height: 160px; }
-    .carol-brand-logo { width: 64px; height: 64px; }
-    .carol-menu-header { padding: 8px 12px; }
-}
-
-/* Users who asked the system for less motion see no zoom or sliding */
-@media (prefers-reduced-motion: reduce) {
-    .carol-carousel-caption { animation: none; }
-    .carol-circle-image { transition: none; }
 }
 
 /* ---------- Blazor error bar (index.html) ---------- */

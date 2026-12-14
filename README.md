@@ -4,7 +4,7 @@
 
 A restaurant ordering and management web app built with **.NET 8**: an **ASP.NET Core REST API**, a **Blazor WebAssembly** client and a small **ASP.NET Core** host (`RestaurantCarol.Web`) that serves the client with security headers. Both use the same SQL Server database. The whole application (UI, code, database schema and data) is in English and prices are shown in **RON**.
 
-The UI is written only with **MudBlazor** components (MudBlazor 9.7, dark theme in `RestaurantCarol.Client/Layout/CarolTheme.cs`): the `.razor` files contain no raw HTML elements. Global styles for the background, round pictures and a few sizes are in `wwwroot/css/app.css`. The only HTML file is `wwwroot/index.html`, the host page that loads the WebAssembly app (and shows the loading screen).
+The UI is written only with **MudBlazor** components (MudBlazor 9.7, dark theme in `RestaurantCarol.Client/Layout/CarolTheme.cs`): the `.razor` files contain no raw HTML elements. Global styles are in `wwwroot/css`, one file per area: `app.css` (colours, page backgrounds), `components.css` (cards, tables, dialogs, cart), `circles.css` (round pictures), `carousel.css` (home page slideshow), `menu.css` (menu header and search), `staff.css` (menu management) and `responsive.css` (tablets, phones, reduced motion). The only HTML file is `wwwroot/index.html`, the host page that loads the WebAssembly app (and shows the loading screen).
 
 ## Roles and scenarios (web)
 
@@ -12,9 +12,9 @@ The UI is written only with **MudBlazor** components (MudBlazor 9.7, dark theme 
 |---|---|
 | **Guest** | Browse the menu by category, search, filter out allergens, see dish details and nutrition values, fill a cart. |
 | **Customer** | Everything a guest can, plus: place an order (checkout with server-side price calculation), manage delivery addresses, track orders and cancel them until they leave the kitchen, earn loyalty points. |
-| **Chef** | See active orders and move them forward (*Registered → Preparing → Out for delivery*); add, edit and delete dishes; see low-stock dishes. |
-| **Delivery driver** | See orders that are out for delivery (address, phone) and confirm delivery. |
-| **Manager** | Everything a chef and a driver can do, plus: all orders (active or full history), cancel any unfinished order, daily statistics, low-stock report. |
+| **Chef** | Only the **Kitchen**: see the active orders and move them forward (*Registered → Preparing → Out for delivery*); see the low-stock dishes. |
+| **Delivery driver** | Only **Deliveries**: see the orders that are out for delivery (address, phone) and confirm the delivery. |
+| **Manager** | Only the **Dashboard**, the **Menu** and the **Activity log**: all orders, read only (active or full history; moving them forward is the chef's job), daily statistics, low-stock report; add, edit and delete dishes, categories and images; the users' activity. |
 
 Pricing rules (configurable in `appsettings.json`, section `Orders`):
 - 5% discount if the food costs at least 200 RON **or** the customer has at least 3 delivered orders in the last 30 days;
@@ -132,7 +132,7 @@ The GitHub Actions workflow `.github/workflows/ci.yml` builds the API, the Blazo
 
 ## Activity log
 
-Every API request is written to `RestaurantCarol.API/logs/activity-YYYYMMDD.log` (one file per day, kept for 30 days): who made it (email and role, or guest), the method and address, the HTTP status and the duration. Logins (successful and failed), new accounts, placed orders and online payments get their own entries. Warnings and errors also go to `logs/errors-YYYYMMDD.log`. The manager can read and search the log from the site, on the **Activity log** page (`/logs`). Logging uses Serilog.
+Every API request is written to `RestaurantCarol.API/logs/activity-YYYYMMDD.log` (one file per day, kept for 30 days): who made it (email and role, or guest), the method and address, the HTTP status and the duration. Logins (successful and failed), new accounts, placed orders and online payments get their own entries. Warnings and errors also go to `logs/errors-YYYYMMDD.log`. The manager can read and search the log from the site, on the **Activity log** page (`/logs`), as a table: time, who, what they did in plain words (e.g. *Placed an order*) and the result (*Done* / *Refused* / *Error*, with the reason in words, e.g. *Not allowed for this role*). Page views (loading the menu, opening a page) are hidden unless the manager turns them on. Logging uses Serilog.
 
 ## Online payments (Stripe, test mode)
 
@@ -161,7 +161,7 @@ The workflow `.github/workflows/deploy-pages.yml` publishes the Blazor client to
 | **CSRF** | The JWT travels in the `Authorization` header, never in a cookie, so a foreign site cannot make the browser send it. In addition, every modifying request (POST/PUT/PATCH/DELETE) must come from an allowed origin (`Origin`/`Referer` check), and CORS only allows the listed sites (`Cors:AllowedOrigins`). | `Infrastructure/Security/CsrfProtectionMiddleware.cs`, `Program.cs` |
 | **XSS** | Blazor HTML-encodes all displayed text (the project never renders raw HTML). Free-text inputs (names, addresses, dish name and description) reject `<` and `>` with the `[NoHtml]` attribute, in the browser and on the server. The site has a Content-Security-Policy (only its own scripts, no inline scripts); API responses carry `Content-Security-Policy: default-src 'none'` and `X-Content-Type-Options: nosniff`. | `Shared/Validation/NoHtmlAttribute.cs`, `wwwroot/index.html`, `Infrastructure/Security/SecurityHeadersMiddleware.cs` |
 | **SQL injection** | All database access goes through stored procedures with typed `SqlParameter`s (`CommandType.StoredProcedure`); user input is never concatenated into SQL, and the procedures use no dynamic SQL. | `Gateway/Repositories/*`, `Database/03_StoredProcedures.sql` |
-| **File size** | Dish images (chef/manager, *Menu management*) are limited to **12 MB**: checked in the browser, by the server before reading the request (`RequestSizeLimit`) and exactly on the file. | `Shared/Validation/FileUploadRules.cs`, `MenuController.UploadDishImage` |
+| **File size** | Dish images (manager, *Menu management*) are limited to **12 MB**: checked in the browser, by the server before reading the request (`RequestSizeLimit`) and exactly on the file. | `Shared/Validation/FileUploadRules.cs`, `MenuController.UploadDishImage` |
 | **File extensions** | Only `.jpg`, `.jpeg`, `.png`, `.webp` are accepted (allow-list). The server also checks the file's binary signature, so an `.exe` renamed to `.png` is rejected. Uploaded files get a new random name and are served only from `/uploads`. | `Infrastructure/Security/ImageFileValidator.cs`, `Infrastructure/FileStorage/ImageUploadService.cs` |
 | **Rate limiting** | Each client (IP address) may make at most **100 API requests per minute**. Further requests are blocked until the minute ends: `429 Too Many Requests` with a `Retry-After` header. Static files (dish images) are not counted. | `Infrastructure/Security/RateLimitingSetup.cs` |
 | **CAPTCHA** | Login and registration require the Google reCAPTCHA v2 "I'm not a robot" box. The token is verified by the API with Google (`siteverify`) before the password is checked, so bots cannot try passwords or create accounts in bulk. | `Components/Captcha.razor`, `wwwroot/js/recaptcha.js`, `Gateway/Captcha/RecaptchaVerifier.cs`, `AuthController` |

@@ -307,6 +307,22 @@ public class SteganographyTests
         await Assert.ThrowsAsync<ValidationBadRequestException>(() => SanitizeAsync(fake));
     }
 
+    /// <summary>
+    /// A real image in a format that is not allowed (TIFF, BMP) is rejected before a decoder reads it:
+    /// the known vulnerabilities of ImageSharp 3.1 are in the TIFF decoder, which the sanitizer never uses.
+    /// </summary>
+    [Theory]
+    [InlineData("tiff")]
+    [InlineData("bmp")]
+    public async Task OtherImageFormats_AreRejected(string format)
+    {
+        using var image = new Image<Rgba32>(20, 20);
+        using var file = new MemoryStream();
+        if (format == "tiff") image.SaveAsTiff(file); else image.SaveAsBmp(file);
+
+        await Assert.ThrowsAsync<ValidationBadRequestException>(() => SanitizeAsync(file.ToArray(), ".png"));
+    }
+
     [Fact]
     public async Task HugeDimensions_AreRejected()
     {

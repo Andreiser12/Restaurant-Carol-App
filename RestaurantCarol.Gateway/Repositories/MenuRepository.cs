@@ -45,14 +45,8 @@ public class MenuRepository : BaseRepository, IMenuRepository
 
         // Filtering is done in memory: a restaurant menu has tens of dishes,
         // so the cost (O(n)) is negligible compared with an extra round trip to the database.
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim();
-            dishes = dishes.Where(d =>
-                d.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                (d.Description != null && d.Description.Contains(term, StringComparison.OrdinalIgnoreCase))
-            ).ToList();
-        }
+        // text search in the dish name: names that start with the text first, then the ones that contain it
+        dishes = DishSearch.Apply(dishes, search);
 
         if (excludedAllergenIds is { Count: > 0 })
         {
@@ -153,6 +147,25 @@ public class MenuRepository : BaseRepository, IMenuRepository
     }
 
     /// <summary>Turns an SQL error of the dish procedures into an exception with a user-friendly message.</summary>
+    public async Task<int> AddCategoryAsync(Category category)
+    {
+        await using var connection = await OpenConnectionAsync();
+        await using var command = Procedure(connection, "AddCategory");
+        command.Parameters.Add(new SqlParameter("@name", category.Name));
+        command.Parameters.Add(new SqlParameter("@type", DbEnumMapper.ToDb(category.Type)));
+        var idParam = OutputInt("@categoryId");
+        command.Parameters.Add(idParam);
+
+        await TranslateErrorsAsync(() => command.ExecuteNonQueryAsync(), ex => ex.Number switch
+        {
+            // UQ_Category_Name: two categories cannot have the same name
+            SqlErrorCodes.UniqueConstraintViolation or SqlErrorCodes.UniqueIndexViolation =>
+                new ValidationBadRequestException($"A category named '{category.Name}' already exists."),
+            _ => null
+        });
+        return (int)idParam.Value;
+    }
+
     private static Exception? TranslateDishError(SqlException ex) => ex.Number switch
     {
         SqlErrorCodes.DishNotFound => new ItemNotFoundException("The dish does not exist."),

@@ -29,10 +29,11 @@ using (var htaccess = File.OpenText(Path.Combine(app.Environment.ContentRootPath
 }
 
 // 4. The Blazor application files (_framework/...) and the ones in wwwroot (css, images, js).
+//    index.html, css and js: the browser checks every time if there is a new version (see SiteCaching).
 app.UseBlazorFrameworkFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(SiteCaching.StaticFileOptions);
 
 // Any other address (e.g. /menu, /orders) is a page of the application: the Blazor router draws it.
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html", SiteCaching.StaticFileOptions);
 
 app.Run();

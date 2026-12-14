@@ -1,11 +1,12 @@
-@* − quantity + : the quantity of a dish (dish details, cart, checkout). Never goes above the cart limit. *@
+@* − quantity + : the quantity of a dish (dish details, cart, checkout). Never goes above Max
+   (50, or the portions still in stock). *@
 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
     <MudIconButton Icon="@Icons.Material.Filled.Remove" Size="@ButtonSize" Variant="Variant.Outlined" Color="Color.Primary"
                    Disabled="@(Value <= (AllowZero ? 0 : 1))" aria-label="@($"Decrease the quantity of {Name}")"
                    OnClick="() => ValueChanged.InvokeAsync(Value - 1)" />
     <MudText Typo="Typo.h6" Align="Align.Center" Class="carol-qty" aria-live="polite">@Value</MudText>
     <MudIconButton Icon="@Icons.Material.Filled.Add" Size="@ButtonSize" Variant="Variant.Outlined" Color="Color.Primary"
-                   Disabled="@(Value >= CartService.MaxQuantityPerDish)" aria-label="@($"Increase the quantity of {Name}")"
+                   Disabled="@(Value >= Max)" aria-label="@($"Increase the quantity of {Name}")"
                    OnClick="() => ValueChanged.InvokeAsync(Value + 1)" />
 </MudStack>
 
@@ -20,4 +21,7 @@
     [Parameter] public bool AllowZero { get; set; }
 
     [Parameter] public Size ButtonSize { get; set; } = Size.Small;
+
+    /// <summary>The highest quantity ("+" is disabled there): the stock limit of the dish.</summary>
+    [Parameter] public int Max { get; set; } = CartService.MaxQuantityPerDish;
 }

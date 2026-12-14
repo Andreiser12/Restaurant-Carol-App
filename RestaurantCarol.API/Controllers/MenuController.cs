@@ -75,10 +75,19 @@ public class MenuController : ControllerBase
         return this.OkEnvelope(await _menuContext.GetAllergensAsync());
     }
 
-    // ---------------------------------------------------------------- administration (chef, manager)
+    // ---------------------------------------------------------------- administration (manager)
+
+    [HttpPost("categories")]
+    [Authorize(Roles = Roles.MenuManagement)]
+    public async Task<ActionResult<Envelope<CategoryDto>>> AddCategory([FromBody] CategoryCreateRequest request)
+    {
+        // [ApiController] checks the validation attributes of CategoryCreateRequest first (400 if not valid)
+        var category = await _menuContext.AddCategoryAsync(request);
+        return StatusCode(StatusCodes.Status201Created, Envelope.Ok(category));
+    }
 
     [HttpPost("dishes")]
-    [Authorize(Roles = Roles.Kitchen)]
+    [Authorize(Roles = Roles.MenuManagement)]
     public async Task<ActionResult<Envelope<DishDto>>> AddDish([FromBody] DishUpsertRequest request)
     {
         // [ApiController] automatically checks the validation attributes of DishUpsertRequest
@@ -88,14 +97,14 @@ public class MenuController : ControllerBase
     }
 
     [HttpPut("dishes/{id:int}")]
-    [Authorize(Roles = Roles.Kitchen)]
+    [Authorize(Roles = Roles.MenuManagement)]
     public async Task<ActionResult<Envelope<DishDto>>> UpdateDish(int id, [FromBody] DishUpsertRequest request)
     {
         return this.OkEnvelope(WithImageUrl(await _menuContext.UpdateAsync(id, request)));
     }
 
     [HttpDelete("dishes/{id:int}")]
-    [Authorize(Roles = Roles.Kitchen)]
+    [Authorize(Roles = Roles.MenuManagement)]
     public async Task<ActionResult<Envelope>> DeleteDish(int id)
     {
         await _menuContext.DeleteAsync(id);
@@ -117,7 +126,7 @@ public class MenuController : ControllerBase
     /// (RequestSizeLimit, with a little room for the rest of the form), and exactly, on the file, in ImageFileValidator.
     /// </summary>
     [HttpPost("dishes/image")]
-    [Authorize(Roles = Roles.Kitchen)]
+    [Authorize(Roles = Roles.MenuManagement)]
     [RequestSizeLimit(FileUploadRules.MaxFileSizeBytes + 1024 * 1024)]
     [RequestFormLimits(MultipartBodyLengthLimit = FileUploadRules.MaxFileSizeBytes + 1024 * 1024)]
     public async Task<ActionResult<Envelope<ImageUploadResult>>> UploadDishImage(IFormFile? file)

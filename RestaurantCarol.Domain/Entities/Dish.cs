@@ -7,6 +7,9 @@ public class Dish
     public decimal Price { get; set; }
     public int PortionSize { get; set; }
     public int TotalStock { get; set; }
+
+    /// <summary>How many portions can still be ordered: the stock (g / ml) divided by the portion size.</summary>
+    public int AvailablePortions => PortionSize > 0 ? Math.Max(TotalStock, 0) / PortionSize : 0;
     public string? Description { get; set; }
     public int? Calories { get; set; }
     public decimal? Fats { get; set; }

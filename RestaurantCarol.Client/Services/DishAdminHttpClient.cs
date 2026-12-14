@@ -7,6 +7,9 @@ public class DishAdminHttpClient : ApiClientBase, IDishAdminHttpClient
 {
     public DishAdminHttpClient(HttpClient http, AuthenticationStateProvider auth) : base(http, auth) { }
 
+    public Task<ApiResult<CategoryDto>> AddCategoryAsync(CategoryCreateRequest request) =>
+        PostAsync<CategoryDto>("api/menu/categories", request);
+
     public Task<ApiResult<DishDto>> AddDishAsync(DishUpsertRequest request) =>
         PostAsync<DishDto>("api/menu/dishes", request);
 

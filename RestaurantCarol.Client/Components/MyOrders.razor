@@ -1,0 +1,81 @@
+@* The customer's orders with their status, newest first; registered / preparing orders can be cancelled.
+   Used by the "My orders" page and by the ORDER STATUS window of the menu. *@
+@inject IOrderHttpClient OrderClient
+@inject IDialogService Dialogs
+
+@if (!string.IsNullOrEmpty(Placed) && !placedMessageHidden)
+{
+    <MudAlert Severity="Severity.Success" Class="mb-4">Order @Placed was sent. You can track it below.</MudAlert>
+}
+<StatusMessage @bind-Text="message" IsError="messageIsError" />
+
+<PanelToolbar Title="Orders" Busy="isLoading" OnRefresh="LoadAsync" />
+
+@if (orders is null)
+{
+    <LoadingText>Loading the orders...</LoadingText>
+}
+else
+{
+    <OrdersTable Orders="orders" Caption="Your orders, newest first"
+                 EmptyText="You have not placed any order yet.">
+        <Actions Context="order">
+            @if (order.Status is OrderStatus.Registered or OrderStatus.Preparing)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => CancelAsync(order)">Cancel</MudButton>
+            }
+            else if (order.Status == OrderStatus.Delivered)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Primary">+@order.LoyaltyPoints points</MudText>
+            }
+        </Actions>
+    </OrdersTable>
+}
+
+@code {
+    /// <summary>The code of the order just placed (shown as a success message), if any.</summary>
+    [Parameter] public string? Placed { get; set; }
+
+    /// <summary>Raised after an order was cancelled (e.g. the menu header refreshes).</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private List<OrderDto>? orders;
+    private bool placedMessageHidden;
+    private bool isLoading;
+    private string? message;
+    private bool messageIsError;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        var result = await OrderClient.GetMyOrdersAsync();
+        isLoading = false;
+
+        if (result.Success) orders = result.Data ?? new();
+        else ShowMessage(result.Error, isError: true);
+    }
+
+    private async Task CancelAsync(OrderDto order)
+    {
+        if (!await Dialogs.ConfirmAsync("Cancel the order", $"Cancel order {order.Code}?", "Cancel the order")) return;
+
+        var result = await OrderClient.CancelMyOrderAsync(order.Id);
+        if (!result.Success)
+        {
+            ShowMessage(result.Error, isError: true);
+            return;
+        }
+        placedMessageHidden = true;
+        ShowMessage($"Order {order.Code} was cancelled.", isError: false);
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private void ShowMessage(string? text, bool isError)
+    {
+        message = text;
+        messageIsError = isError;
+    }
+}

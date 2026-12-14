@@ -5,83 +5,88 @@
 
 <PageTitle>My account - Restaurant Carol</PageTitle>
 
-<PageHeader Title="My account" Subtitle="Profile and shortcuts" />
+@* Staff pages: the same background as the menu, the inside of the restaurant. *@
+<MudElement HtmlTag="div" Class="carol-interior-page">
+    <PageHeader Title="My account" Subtitle="Profile and shortcuts" />
 
-<MudContainer MaxWidth="MaxWidth.Medium" Class="py-6">
-    <MudPaper Elevation="8" Class="carol-card pa-6">
-        <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary" GutterBottom="true">Profile</MudText>
+    <MudContainer MaxWidth="MaxWidth.Medium" Class="py-6">
+        <MudPaper Elevation="8" Class="carol-card pa-6">
+            <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary" GutterBottom="true">Profile</MudText>
 
-        @if (isLoading)
-        {
-            <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
-            <MudText Class="mt-2">Loading the profile...</MudText>
-        }
-        else if (user == null)
-        {
-            @* We get here if the API does not answer or if the token was rejected.
-               Before, the page stayed stuck at "Loading..." with no way out. *@
-            <MudAlert Severity="Severity.Error" Class="mb-3">
-                We could not load the profile. The server is not responding or the session has expired.
-            </MudAlert>
-            <MudStack Row="true" Spacing="2">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LoadAsync">Try again</MudButton>
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="HandleLogout">Log in again</MudButton>
-            </MudStack>
-        }
-        else
-        {
-            <MudStack Spacing="0" Class="carol-profile">
-                <ProfileRow Label="Name">@user.FirstName @user.LastName</ProfileRow>
-                <ProfileRow Label="Email">@user.Email</ProfileRow>
-                @if (!string.IsNullOrEmpty(user.PhoneNumber))
-                {
-                    <ProfileRow Label="Phone">@user.PhoneNumber</ProfileRow>
-                }
-                <ProfileRow Label="Role">
-                    <MudChip T="string" Size="Size.Small" Color="Color.Primary">@RoleText(user.Role)</MudChip>
-                </ProfileRow>
-                @if (user.Role == UserRole.Customer)
-                {
-                    <ProfileRow Label="Loyalty points">@user.LoyaltyPoints</ProfileRow>
-                }
-            </MudStack>
-
-            <MudDivider Class="my-5" />
-
-            @if (user.Role == UserRole.Customer)
+            @if (isLoading)
             {
-                <MudText Typo="Typo.h6" HtmlTag="h3" Color="Color.Primary" GutterBottom="true">Orders</MudText>
-                <MudStack Spacing="2">
-                    <MudButton Href="menu" Variant="Variant.Filled" Color="Color.Primary">See the menu and order</MudButton>
-                    <MudButton Href="orders" Variant="Variant.Filled" Color="Color.Primary">My orders</MudButton>
-                    <MudButton Href="addresses" Variant="Variant.Filled" Color="Color.Primary">My addresses</MudButton>
+                <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+                <MudText Class="mt-2">Loading the profile...</MudText>
+            }
+            else if (user == null)
+            {
+                @* We get here if the API does not answer or if the token was rejected.
+                   Before, the page stayed stuck at "Loading..." with no way out. *@
+                <MudAlert Severity="Severity.Error" Class="mb-3">
+                    We could not load the profile. The server is not responding or the session has expired.
+                </MudAlert>
+                <MudStack Row="true" Spacing="2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LoadAsync">Try again</MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="HandleLogout">Log in again</MudButton>
                 </MudStack>
             }
             else
             {
-                <MudText Typo="Typo.h6" HtmlTag="h3" Color="Color.Primary" GutterBottom="true">Workspace</MudText>
-                <MudGrid Justify="Justify.Center">
-                    @if (user.Role is UserRole.Chef or UserRole.Manager)
+                <MudStack Spacing="0" Class="carol-profile">
+                    <ProfileRow Label="Name">@user.FirstName @user.LastName</ProfileRow>
+                    <ProfileRow Label="Email">@user.Email</ProfileRow>
+                    @if (!string.IsNullOrEmpty(user.PhoneNumber))
                     {
-                        <MudItem xs="6" sm="3"><CircleTile Title="Kitchen" ImageUrl="images/category-food.png" Href="chef" /></MudItem>
-                        <MudItem xs="6" sm="3"><CircleTile Title="Menu management" ImageUrl="images/category-popular.png" Href="dishes" /></MudItem>
+                        <ProfileRow Label="Phone">@user.PhoneNumber</ProfileRow>
                     }
-                    @if (user.Role is UserRole.DeliveryDriver or UserRole.Manager)
+                    <ProfileRow Label="Role">
+                        <MudChip T="string" Size="Size.Small" Color="Color.Primary">@user.Role.ToDisplayText()</MudChip>
+                    </ProfileRow>
+                    @if (user.Role == UserRole.Customer)
                     {
-                        <MudItem xs="6" sm="3"><CircleTile Title="Deliveries" ImageUrl="images/carol_logo.png" Href="delivery" /></MudItem>
+                        <ProfileRow Label="Loyalty points">@user.LoyaltyPoints</ProfileRow>
                     }
-                    @if (user.Role == UserRole.Manager)
-                    {
-                        <MudItem xs="6" sm="3"><CircleTile Title="Manager panel" ImageUrl="images/category-drinks.png" Href="manager" /></MudItem>
-                    }
-                </MudGrid>
-            }
+                </MudStack>
 
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="mt-6" StartIcon="@Icons.Material.Filled.Logout"
-                       OnClick="HandleLogout">Log out</MudButton>
-        }
-    </MudPaper>
-</MudContainer>
+                <MudDivider Class="my-5" />
+
+                @if (user.Role == UserRole.Customer)
+                {
+                    <MudText Typo="Typo.h6" HtmlTag="h3" Color="Color.Primary" GutterBottom="true">Orders</MudText>
+                    <MudStack Spacing="2">
+                        <MudButton Href="menu" Variant="Variant.Filled" Color="Color.Primary">See the menu and order</MudButton>
+                        <MudButton Href="orders" Variant="Variant.Filled" Color="Color.Primary">My orders</MudButton>
+                        <MudButton Href="addresses" Variant="Variant.Filled" Color="Color.Primary">My addresses</MudButton>
+                    </MudStack>
+                }
+                else
+                {
+                    <MudText Typo="Typo.h6" HtmlTag="h3" Color="Color.Primary" GutterBottom="true">Workspace</MudText>
+                    <MudGrid Justify="Justify.Center">
+                        @* Each role has access only to its own pages (the same rules as the [Authorize] of the pages and of the API):
+                           manager: manager panel + menu management; chef: kitchen; delivery driver: deliveries. *@
+                        @switch (user.Role)
+                        {
+                            case UserRole.Manager:
+                                <MudItem xs="6" sm="4"><CircleTile Title="Manager panel" ImageUrl="images/category-drinks.png" Href="manager" /></MudItem>
+                                <MudItem xs="6" sm="4"><CircleTile Title="Menu management" ImageUrl="images/category-popular.png" Href="dishes" /></MudItem>
+                                break;
+                            case UserRole.Chef:
+                                <MudItem xs="6" sm="4"><CircleTile Title="Kitchen" ImageUrl="images/category-food.png" Href="chef" /></MudItem>
+                                break;
+                            case UserRole.DeliveryDriver:
+                                <MudItem xs="6" sm="4"><CircleTile Title="Deliveries" ImageUrl="images/carol_logo.png" Href="delivery" /></MudItem>
+                                break;
+                        }
+                    </MudGrid>
+                }
+
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="mt-6" StartIcon="@Icons.Material.Filled.Logout"
+                           OnClick="HandleLogout">Log out</MudButton>
+            }
+        </MudPaper>
+    </MudContainer>
+</MudElement>
 
 @code {
     private UserDto? user;
@@ -95,15 +100,6 @@
         user = await AuthClient.GetCurrentUserAsync();
         isLoading = false;
     }
-
-    private static string RoleText(UserRole role) => role switch
-    {
-        UserRole.Customer => "Customer",
-        UserRole.Chef => "Chef",
-        UserRole.DeliveryDriver => "Delivery driver",
-        UserRole.Manager => "Manager",
-        _ => role.ToString()
-    };
 
     private async Task HandleLogout()
     {

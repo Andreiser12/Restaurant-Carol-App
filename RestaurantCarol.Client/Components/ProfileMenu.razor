@@ -1,0 +1,33 @@
+@* The account button of the menu header (top right): a click opens, right under it, the profile
+   (name, email, phone and, for customers, the points) and "Log out". *@
+<MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" AriaLabel="Account menu"
+         Label="@User.FirstName" StartIcon="@Icons.Material.Filled.AccountCircle" EndIcon="@Icons.Material.Filled.ArrowDropDown"
+         Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+         Class="carol-profile-button" PopoverClass="carol-profile-popover">
+    <ChildContent>
+        <MudStack Spacing="0" Class="px-4 pt-3 pb-2">
+            <MudText Typo="Typo.subtitle1" Color="Color.Primary">@User.FirstName @User.LastName</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@User.Email</MudText>
+            @if (!string.IsNullOrEmpty(User.PhoneNumber))
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@User.PhoneNumber</MudText>
+            }
+            @* Customers see their points; staff see nothing more (they know their role). *@
+            @if (User.Role == UserRole.Customer)
+            {
+                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="mt-2">
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                             Icon="@Icons.Material.Filled.Stars">@User.LoyaltyPoints points</MudChip>
+                </MudStack>
+            }
+        </MudStack>
+        <MudDivider />
+        <MudMenuItem Icon="@Icons.Material.Filled.Logout" IconColor="Color.Error" OnClick="OnLogout">Log out</MudMenuItem>
+    </ChildContent>
+</MudMenu>
+
+@code {
+    [Parameter, EditorRequired] public UserDto User { get; set; } = default!;
+
+    [Parameter] public EventCallback OnLogout { get; set; }
+}

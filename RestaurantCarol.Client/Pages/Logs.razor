@@ -4,11 +4,8 @@
 
 <PageTitle>Activity log - Restaurant Carol</PageTitle>
 
-<PageHeader Title="Activity log" Subtitle="User actions, recorded by the server">
-    <NavLinkButton Href="manager" Icon="@Icons.Material.Filled.Dashboard">Manager panel</NavLinkButton>
-</PageHeader>
-
-<PagePanel>
+@* Opened from the three circles of the menu: the same look, with a back arrow (see StaffPage). *@
+<StaffPage Title="Activity log" ImageUrl="images/carol_logo.png">
     <MudGrid Spacing="2" Class="mb-3" Style="align-items: center">
         <MudItem xs="12" sm="3">
             <MudSelect T="DateOnly" Value="selectedDay" ValueChanged="OnDayChanged" Label="Day" Variant="Variant.Outlined" Dense="true">
@@ -19,7 +16,7 @@
             </MudSelect>
         </MudItem>
         <MudItem xs="12" sm="6">
-            <MudTextField @bind-Value="search" Label="Search" Placeholder="e.g. email, /api/orders, 500" Immediate="true"
+            <MudTextField @bind-Value="search" Label="Search" Placeholder="e.g. an email, orders, dishes" Immediate="true"
                           Variant="Variant.Outlined" Margin="Margin.Dense" OnKeyUp="OnSearchKeyUp"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
         </MudItem>
@@ -42,18 +39,57 @@
     }
     else
     {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mb-2">
-            @log.Lines.Count of @log.TotalMatching entries (newest first).
-            The file on the server: logs/activity-@(log.Day.ToString("yyyyMMdd")).log
-        </MudText>
-        <MudPaper Elevation="0" Outlined="true" Class="carol-log-view pa-3" tabindex="0" aria-label="The log entries">
-            @foreach (var line in log.Lines)
-            {
-                <MudText Typo="Typo.body2" Color="LineColor(line)" Class="carol-log-line">@line</MudText>
-            }
-        </MudPaper>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Class="mb-2">
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                @VisibleEntries.Count entries shown, newest first@(log.TotalMatching > log.Lines.Count ? $" (the last {log.Lines.Count} of {log.TotalMatching})" : "").
+            </MudText>
+            <MudSwitch T="bool" @bind-Value="showPageViews" Color="Color.Primary" Label="Also show page views" />
+        </MudStack>
+
+        @if (VisibleEntries.Count == 0)
+        {
+            <MudText Class="carol-empty">Only page views on this day. Turn on "Also show page views" to see them.</MudText>
+        }
+        else
+        {
+            <MudTable T="ActivityLogEntry" Items="VisibleEntries" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm"
+                      FixedHeader="true" Height="60vh" aria-label="The activity log" Class="carol-table">
+                <HeaderContent>
+                    <MudTh>Time</MudTh>
+                    <MudTh>Who</MudTh>
+                    <MudTh>What they did</MudTh>
+                    <MudTh>Result</MudTh>
+                </HeaderContent>
+                <RowTemplate Context="entry">
+                    <MudTd DataLabel="Time">
+                        <MudText Typo="Typo.body2" Class="carol-nowrap">@(entry.Time?.ToString("HH:mm:ss") ?? "-")</MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Who">
+                        <MudStack Spacing="0">
+                            <MudText Typo="Typo.body2">@entry.Who</MudText>
+                            @if (entry.Role is not null)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@RoleText(entry.Role)</MudText>
+                            }
+                        </MudStack>
+                    </MudTd>
+                    <MudTd DataLabel="What they did">
+                        <MudStack Spacing="0">
+                            <MudText Typo="Typo.body2">@entry.Action</MudText>
+                            @if (entry.Reason is not null)
+                            {
+                                <MudText Typo="Typo.caption" Color="OutcomeColor(entry.Outcome)">@entry.Reason</MudText>
+                            }
+                        </MudStack>
+                    </MudTd>
+                    <MudTd DataLabel="Result">
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="OutcomeColor(entry.Outcome)">@OutcomeText(entry.Outcome)</MudChip>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
     }
-</PagePanel>
+</StaffPage>
 
 @code {
     private List<DateOnly> days = new();
@@ -61,6 +97,11 @@
     private string? search;
     private ActivityLogDto? log;
     private string? error;
+    private List<ActivityLogEntry> entries = new();
+    private bool showPageViews;
+
+    private List<ActivityLogEntry> VisibleEntries =>
+        entries.Where(e => showPageViews || !e.IsPageView).ToList();
 
     protected override async Task OnInitializedAsync()
     {
@@ -79,7 +120,11 @@
     {
         error = null;
         var result = await LogsClient.GetAsync(selectedDay, search);
-        if (result.Success) log = result.Data;
+        if (result.Success)
+        {
+            log = result.Data;
+            entries = log?.Lines.Select(ActivityLogEntry.Parse).ToList() ?? new();
+        }
         else error = result.Error;
     }
 
@@ -95,6 +140,21 @@
         if (e.Key == "Enter") await LoadAsync();
     }
 
-    private static Color LineColor(string line) =>
-        line.Contains("[ERR]") ? Color.Error : line.Contains("[WRN]") ? Color.Warning : Color.Default;
+    private static Color OutcomeColor(ActivityOutcome outcome) => outcome switch
+    {
+        ActivityOutcome.Error => Color.Error,
+        ActivityOutcome.Refused => Color.Warning,
+        _ => Color.Success
+    };
+
+    private static string OutcomeText(ActivityOutcome outcome) => outcome switch
+    {
+        ActivityOutcome.Error => "Error",
+        ActivityOutcome.Refused => "Refused",
+        _ => "Done"
+    };
+
+    // The role as the token writes it ("DeliveryDriver") turned into words, when it is a known role.
+    private static string RoleText(string role) =>
+        Enum.TryParse<UserRole>(role, out var known) ? known.ToDisplayText() : role;
 }

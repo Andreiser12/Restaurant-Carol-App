@@ -1,0 +1,49 @@
+/* Restaurant Carol - the round pictures: categories, dishes and the staff pages on the menu. */
+
+.carol-circle-button {
+    padding: 8px !important;
+    background-color: transparent !important;   /* no grey rectangle behind the circle on hover / press */
+    -webkit-tap-highlight-color: transparent;    /* nor the blue flash on phones when tapped */
+    border-radius: 16px !important;
+    text-transform: none !important;
+    color: inherit !important;
+    display: flex !important;     /* centred in its grid cell, also on phones (one tile per row) */
+    width: fit-content;
+    margin-inline: auto;
+}
+
+/* The circles have no button background: also not while pressed or focused (the gold border of the
+   image already shows the hover / keyboard focus). */
+.carol-circle-button:hover,
+.carol-circle-button:active,
+.carol-circle-button:focus,
+.carol-circle-button:focus-visible {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.carol-circle-image {
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    border: 3px solid #3A3A3A;
+    transition: border-color 0.2s, transform 0.2s;
+}
+
+/* Animation: on hover or keyboard focus the circle gets a gold border and grows a little. */
+.carol-circle-button:hover .carol-circle-image,
+.carol-circle-button:focus-visible .carol-circle-image {
+    border-color: var(--carol-gold);
+    transform: scale(1.03);
+}
+
+.carol-circle-title {
+    text-shadow: 0 2px 8px #000;
+}
+
+.carol-dish-image {
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    border: 3px solid var(--carol-gold);
+}

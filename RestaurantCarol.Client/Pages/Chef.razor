@@ -1,27 +1,20 @@
 @page "/chef"
-@attribute [Authorize(Roles = "Chef,Manager")]
+@attribute [Authorize(Roles = "Chef")]
 @implements IDisposable
 @inject IOrderHttpClient OrderClient
 @inject IDishAdminHttpClient DishAdminClient
 
 <PageTitle>Kitchen - Restaurant Carol</PageTitle>
 
-<PageHeader Title="Kitchen" Subtitle="The orders that must be prepared">
-    <NavLinkButton Href="dishes" Icon="@Icons.Material.Filled.MenuBook">Menu management</NavLinkButton>
-    @if (isManager)
-    {
-        <NavLinkButton Href="manager" Icon="@Icons.Material.Filled.Dashboard">Manager panel</NavLinkButton>
-    }
-</PageHeader>
-
-<PagePanel>
+@* Opened from the "Kitchen" circle of the menu: the same look as the manager's pages, with a back arrow (see StaffPage).
+   The chef has access only to the kitchen (the menu and the stock are managed by the manager). *@
+<StaffPage Title="Kitchen" ImageUrl="images/carol_logo.png">
     <StatusMessage @bind-Text="message" IsError="messageIsError" />
 
     @if (lowStock.Count > 0)
     {
         <MudAlert Severity="Severity.Warning" Class="mb-4">
-            Low stock: @string.Join(", ", lowStock.Select(d => $"{d.Name} ({d.TotalStock} g)")) —
-            <MudLink Href="dishes" Color="Color.Inherit" Underline="Underline.Always">update the stock</MudLink>
+            Low stock: @string.Join(", ", lowStock.Select(d => $"{d.Name} ({d.TotalStock} g)")) — tell the manager.
         </MudAlert>
     }
 
@@ -36,19 +29,16 @@
         <OrdersTable Orders="orders" ShowCustomer="true" Caption="Registered, preparing and outgoing orders"
                      EmptyText="There are no active orders. New orders appear here automatically.">
             <Actions Context="order">
-                <OrderStaffActions Order="order" IsManager="isManager"
+                <OrderStaffActions Order="order"
                                    OnChanged="OnOrderChangedAsync" OnError="msg => ShowMessage(msg, true)" />
             </Actions>
         </OrdersTable>
     }
-</PagePanel>
+</StaffPage>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
-
     private List<OrderDto>? orders;
     private List<DishDto> lowStock = new();
-    private bool isManager;
     private bool isLoading;
     private string? message;
     private bool messageIsError;
@@ -56,7 +46,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        isManager = (await AuthState).User.IsInRole("Manager");
         await LoadAsync();
         autoRefresh = new AutoRefresh(TimeSpan.FromSeconds(30), () => InvokeAsync(async () =>
         {

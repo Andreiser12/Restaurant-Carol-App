@@ -1,38 +1,44 @@
 @page "/login"
 @inject IAuthHttpClient AuthClient
 @inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthStateProvider
 
 <PageTitle>Sign In - Restaurant Carol</PageTitle>
 
 <MudContainer MaxWidth="MaxWidth.Medium" Class="carol-background-page">
     <BrandHeader />
 
-    <MudPaper Elevation="8" Class="carol-card pa-6 mx-auto">
-        <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary" Align="Align.Center" GutterBottom="true">Sign In</MudText>
+    @* While the saved session is checked nothing is drawn: with a valid session the user goes straight into the account
+       and the form must not flash on the screen for a moment. *@
+    @if (!checkingSession)
+    {
+        <MudPaper Elevation="8" Class="carol-card pa-6 mx-auto">
+            <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary" Align="Align.Center" GutterBottom="true">Sign In</MudText>
 
-        @if (!string.IsNullOrEmpty(errorMessage))
-        {
-            <MudAlert Severity="Severity.Error" Class="mb-3">@errorMessage</MudAlert>
-        }
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-3">@errorMessage</MudAlert>
+            }
 
-        <EditForm Model="@loginModel" OnValidSubmit="HandleLogin">
-            <DataAnnotationsValidator />
-            <MudStack Spacing="3">
-                <MudTextField @bind-Value="loginModel.Email" For="@(() => loginModel.Email)" Label="Email"
-                              InputType="InputType.Email" Variant="Variant.Outlined" Immediate="true" />
-                <MudTextField @bind-Value="loginModel.Password" For="@(() => loginModel.Password)" Label="Password"
-                              InputType="InputType.Password" Variant="Variant.Outlined" Immediate="true" />
+            <EditForm Model="@loginModel" OnValidSubmit="HandleLogin">
+                <DataAnnotationsValidator />
+                <MudStack Spacing="3">
+                    <MudTextField @bind-Value="loginModel.Email" For="@(() => loginModel.Email)" Label="Email"
+                                  InputType="InputType.Email" Variant="Variant.Outlined" Immediate="true" />
+                    <MudTextField @bind-Value="loginModel.Password" For="@(() => loginModel.Password)" Label="Password"
+                                  InputType="InputType.Password" Variant="Variant.Outlined" Immediate="true" />
 
-                <Captcha @ref="captcha" OnTokenChanged="token => loginModel.CaptchaToken = token" />
+                    <Captcha @ref="captcha" OnTokenChanged="token => loginModel.CaptchaToken = token" />
 
-                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
-                           Disabled="@(isLoading || string.IsNullOrEmpty(loginModel.CaptchaToken))">
-                    @(isLoading ? "Signing in..." : "Sign In")
-                </MudButton>
-                <MudButton Href="./" Variant="Variant.Outlined" Color="Color.Primary">Back</MudButton>
-            </MudStack>
-        </EditForm>
-    </MudPaper>
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                               Disabled="@(isLoading || string.IsNullOrEmpty(loginModel.CaptchaToken))">
+                        @(isLoading ? "Signing in..." : "Sign In")
+                    </MudButton>
+                    <MudButton Href="./" Variant="Variant.Outlined" Color="Color.Primary">Back</MudButton>
+                </MudStack>
+            </EditForm>
+        </MudPaper>
+    }
 </MudContainer>
 
 @code {
@@ -40,6 +46,31 @@
     private string? errorMessage;
     private bool isLoading;
     private Captcha? captcha;
+    private bool checkingSession = true;
+
+    /// <summary>
+    /// The session saved at the last sign in (the token in the browser) is still valid: no need to type the
+    /// email and the password again, go straight into the account. After it expires (Jwt:ExpiryMinutes in the API
+    /// settings) or after "Log out" / "Access as Guest", the form is shown.
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (state.User.Identity?.IsAuthenticated == true)
+        {
+            // the server confirms the session (it checks the signature and the expiry of the token)
+            var user = await AuthClient.GetCurrentUserAsync();
+            if (user is not null)
+            {
+                GoToStartPage();
+                return;
+            }
+        }
+        checkingSession = false;   // no valid session: show the form
+    }
+
+    /// <summary>Everyone starts on the menu: the customers see the dishes, the staff see the circles of their own pages.</summary>
+    private void GoToStartPage() => Navigation.NavigateTo("menu", replace: true);
 
     private async Task HandleLogin()
     {
@@ -52,14 +83,7 @@
 
             if (response.Success && response.User != null)
             {
-                // Route automatically based on the user role
-                Navigation.NavigateTo(response.User.Role switch
-                {
-                    UserRole.Chef => "chef",
-                    UserRole.DeliveryDriver => "delivery",
-                    UserRole.Manager => "manager",
-                    _ => "menu"
-                });
+                GoToStartPage();
             }
             else
             {

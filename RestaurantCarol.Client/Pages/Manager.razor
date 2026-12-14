@@ -3,16 +3,10 @@
 @inject IOrderHttpClient OrderClient
 @inject IDishAdminHttpClient DishAdminClient
 
-<PageTitle>Manager panel - Restaurant Carol</PageTitle>
+<PageTitle>Dashboard - Restaurant Carol</PageTitle>
 
-<PageHeader Title="Manager panel" Subtitle="Orders, menu and stock">
-    <NavLinkButton Href="dishes" Icon="@Icons.Material.Filled.MenuBook">Menu management</NavLinkButton>
-    <NavLinkButton Href="logs" Icon="@Icons.Material.Filled.ListAlt">Activity log</NavLinkButton>
-    <NavLinkButton Href="chef" Icon="@Icons.Material.Filled.SoupKitchen">Kitchen</NavLinkButton>
-    <NavLinkButton Href="delivery" Icon="@Icons.Material.Filled.DeliveryDining">Deliveries</NavLinkButton>
-</PageHeader>
-
-<PagePanel>
+@* Opened from the three circles of the menu: the same look, with a back arrow (see StaffPage). *@
+<StaffPage Title="Dashboard" ImageUrl="images/carol_logo.png">
     <StatusMessage @bind-Text="message" IsError="messageIsError" />
 
     @if (orders is not null)
@@ -35,14 +29,10 @@
     }
     else
     {
+        @* Read only: moving the orders forward is the chef's job (Kitchen) and the drivers' (Deliveries). *@
         <OrdersTable Orders="VisibleOrders" ShowCustomer="true"
                      Caption="@(activeOnly ? "Active orders" : "All orders")"
-                     EmptyText="There are no orders for the chosen filter.">
-            <Actions Context="order">
-                <OrderStaffActions Order="order" IsManager="true"
-                                   OnChanged="OnOrderChangedAsync" OnError="msg => ShowMessage(msg, true)" />
-            </Actions>
-        </OrdersTable>
+                     EmptyText="There are no orders for the chosen filter." />
     }
 
     <MudDivider Class="my-6" />
@@ -69,7 +59,7 @@
             </RowTemplate>
         </MudTable>
     }
-</PagePanel>
+</StaffPage>
 
 @code {
     // ALL orders are always loaded; the "active only" filter is applied in the browser.
@@ -99,13 +89,6 @@
 
         var stockResult = await stockTask;
         if (stockResult.Success) lowStock = stockResult.Data ?? new();
-    }
-
-    
-    private async Task OnOrderChangedAsync(string text)
-    {
-        ShowMessage(text, false);
-        await LoadAsync();
     }
 
     private void ShowMessage(string? text, bool isError)

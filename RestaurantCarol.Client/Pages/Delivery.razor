@@ -1,14 +1,13 @@
 @page "/delivery"
-@attribute [Authorize(Roles = "DeliveryDriver,Manager")]
+@attribute [Authorize(Roles = "DeliveryDriver")]
 @implements IDisposable
 @inject IOrderHttpClient OrderClient
 @inject IDialogService Dialogs
 
 <PageTitle>Deliveries - Restaurant Carol</PageTitle>
 
-<PageHeader Title="Deliveries" Subtitle="The orders on their way to customers" />
-
-<PagePanel>
+@* Opened from the "Deliveries" circle of the menu: the same look as the other staff pages, with a back arrow (see StaffPage). *@
+<StaffPage Title="Deliveries" ImageUrl="images/carol_logo.png">
     <StatusMessage @bind-Text="message" IsError="messageIsError" />
 
     <PanelToolbar Title="To deliver" Hint="Updates automatically every 30 seconds" Busy="isLoading" OnRefresh="LoadAsync" />
@@ -23,11 +22,11 @@
                      EmptyText="You have no order to deliver at the moment.">
             <Actions Context="order">
                 <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(busyOrderId == order.Id)"
-                           OnClick="() => ConfirmAsync(order)">Confirm the delivery</MudButton>
+                           Class="carol-nowrap" OnClick="() => ConfirmAsync(order)">Confirm the delivery</MudButton>
             </Actions>
         </OrdersTable>
     }
-</PagePanel>
+</StaffPage>
 
 @code {
     private List<OrderDto>? orders;

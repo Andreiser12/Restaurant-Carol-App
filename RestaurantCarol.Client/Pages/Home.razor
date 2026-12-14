@@ -1,5 +1,8 @@
 @page "/"
 @inject IDialogService Dialogs
+@inject IAuthHttpClient AuthClient
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
 
 <PageTitle>Restaurant Carol - European Cuisine Restaurant</PageTitle>
 
@@ -11,7 +14,9 @@
 
     <MudPaper Elevation="8" Class="carol-card pa-6 mx-auto mt-6">
         <MudStack Spacing="3" AlignItems="AlignItems.Center">
-            <MudButton Href="menu" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true">Access as Guest</MudButton>
+            @* A guest is really a guest: a login saved from a previous visit is closed first (before, the menu still showed the account). *@
+            <MudButton OnClick="AccessAsGuestAsync" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true">Access as Guest</MudButton>
+            @* With a session still valid (saved at the last sign in), Sign In goes straight into the account: see Login.razor. *@
             <MudButton Href="login" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true">Sign In</MudButton>
             <MudButton Href="register" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true">Register</MudButton>
             <MudText Color="Color.Primary" Class="mt-2">Interested in joining our team?</MudText>
@@ -21,6 +26,13 @@
 </MudContainer>
 
 @code {
+    private async Task AccessAsGuestAsync()
+    {
+        if ((await AuthStateProvider.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true)
+            await AuthClient.LogoutAsync();
+        Navigation.NavigateTo("menu");
+    }
+
     private readonly List<ImageCarousel.CarouselSlide> slides = new()
     {
         new("images/pizza-carol.png", "Pizza Carol", "The house recipe, baked on the spot"),

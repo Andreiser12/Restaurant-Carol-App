@@ -53,13 +53,13 @@ public class OrdersController : ControllerBase
     public async Task<ActionResult<Envelope<List<OrderDto>>>> GetAll([FromQuery] bool activeOnly = true) =>
         this.OkEnvelope(await _orderContext.GetAllAsync(activeOnly));
 
+    // Only the chef moves the orders forward; the manager only follows them (read only, on the dashboard).
     [HttpPut("{id:int}/status")]
-    [Authorize(Roles = Roles.Kitchen)]
+    [Authorize(Roles = Roles.Chef)]
     public async Task<ActionResult<Envelope<OrderDto>>> ChangeStatus(int id, [FromBody] UpdateOrderStatusRequest request) =>
-        this.OkEnvelope(await _orderContext.ChangeStatusByStaffAsync(
-            id, DtoMapper.ToDomain(request.Status), isManager: User.IsInRole(Roles.Manager)));
+        this.OkEnvelope(await _orderContext.ChangeStatusByStaffAsync(id, DtoMapper.ToDomain(request.Status)));
 
-    // ---------------------------------------------------------------- delivery (delivery driver, manager)
+    // ---------------------------------------------------------------- delivery (delivery driver)
 
     [HttpGet("delivery")]
     [Authorize(Roles = Roles.Delivery)]

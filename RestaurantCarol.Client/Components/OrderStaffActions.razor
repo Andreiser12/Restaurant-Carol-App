@@ -1,34 +1,27 @@
 @*
-    The buttons that change the status of an order, for staff.
+    The buttons with which the chef moves an order forward (Kitchen page).
     Only the next allowed step is shown (the same rules as on the server, in OrderContext):
-      Registered -> Preparing -> Out for delivery ; Cancelling only for the manager.
+      Registered -> Preparing -> Out for delivery.
     The server checks the transition anyway: if someone sends a forbidden request manually, they get 400.
 *@
 @inject IOrderHttpClient OrderClient
-@inject IDialogService Dialogs
 
 <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">
     @switch (Order.Status)
     {
         case OrderStatus.Registered:
-            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="isBusy"
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="isBusy" Class="carol-nowrap"
                        OnClick="() => ChangeAsync(OrderStatus.Preparing)">Start preparing</MudButton>
             break;
         case OrderStatus.Preparing:
-            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="isBusy"
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="isBusy" Class="carol-nowrap"
                        OnClick="() => ChangeAsync(OrderStatus.OutForDelivery)">Send for delivery</MudButton>
             break;
-    }
-    @if (IsManager && Order.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled))
-    {
-        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Disabled="isBusy"
-                   OnClick="() => ChangeAsync(OrderStatus.Cancelled)">Cancel</MudButton>
     }
 </MudStack>
 
 @code {
     [Parameter, EditorRequired] public OrderDto Order { get; set; } = default!;
-    [Parameter] public bool IsManager { get; set; }
 
     /// <summary>Called with the success message; the page reloads the list.</summary>
     [Parameter] public EventCallback<string> OnChanged { get; set; }
@@ -40,11 +33,6 @@
 
     private async Task ChangeAsync(OrderStatus newStatus)
     {
-        if (newStatus == OrderStatus.Cancelled &&
-            !await Dialogs.ConfirmAsync("Cancel the order",
-                $"Cancel order {Order.Code}? The customer will see the order as cancelled.", "Cancel the order"))
-            return;
-
         isBusy = true;
         var result = await OrderClient.ChangeStatusAsync(Order.Id, newStatus);
         isBusy = false;

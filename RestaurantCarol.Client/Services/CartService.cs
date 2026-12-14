@@ -7,6 +7,16 @@ public class CartService
     /// <summary>The same limit as the server validation (OrderItemRequest.Quantity: 1-50).</summary>
     public const int MaxQuantityPerDish = 50;
 
+    /// <summary>The most portions of a dish that can be in the cart: 50, or fewer if there is less in stock.</summary>
+    public static int LimitFor(DishDto dish) => Math.Min(MaxQuantityPerDish, dish.AvailablePortions);
+
+    public static int LimitFor(CartItemDto item) =>
+        Math.Min(MaxQuantityPerDish, item.AvailablePortions ?? MaxQuantityPerDish);
+
+    /// <summary>How many more portions of the dish can still be added (the stock minus what is already in the cart).</summary>
+    public int RemainingFor(DishDto dish) =>
+        Math.Max(0, LimitFor(dish) - (_items.FirstOrDefault(i => i.DishId == dish.Id)?.Quantity ?? 0));
+
     private readonly List<CartItemDto> _items = new();
 
     public IReadOnlyList<CartItemDto> Items => _items.AsReadOnly();
@@ -19,12 +29,14 @@ public class CartService
 
     public void AddToCart(DishDto dish, int quantity = 1)
     {
-        if (quantity <= 0) return;
+        var limit = LimitFor(dish);
+        if (quantity <= 0 || limit == 0) return; // nothing to add, or out of stock
 
         var existing = _items.FirstOrDefault(i => i.DishId == dish.Id);
         if (existing != null)
         {
-            existing.Quantity = Math.Min(existing.Quantity + quantity, MaxQuantityPerDish);
+            existing.AvailablePortions = dish.AvailablePortions; // the newest stock we know
+            existing.Quantity = Math.Min(existing.Quantity + quantity, limit);
         }
         else
         {
@@ -33,7 +45,8 @@ public class CartService
                 DishId = dish.Id,
                 Name = dish.Name,
                 Price = dish.Price,
-                Quantity = Math.Min(quantity, MaxQuantityPerDish),
+                Quantity = Math.Min(quantity, limit),
+                AvailablePortions = dish.AvailablePortions,
                 ImagePath = dish.ImagePath
             });
         }
@@ -52,7 +65,7 @@ public class CartService
             }
             else
             {
-                existing.Quantity = Math.Min(newQuantity, MaxQuantityPerDish);
+                existing.Quantity = Math.Min(newQuantity, LimitFor(existing));
             }
             NotifyStateChanged();
         }
@@ -74,7 +87,7 @@ public class CartService
         _items.Clear();
         foreach (var item in items.Where(i => i.Quantity > 0))
         {
-            item.Quantity = Math.Min(item.Quantity, MaxQuantityPerDish);
+            item.Quantity = Math.Min(item.Quantity, LimitFor(item));
             _items.Add(item);
         }
         NotifyStateChanged();

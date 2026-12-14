@@ -51,7 +51,7 @@
                 </MudTd>
                 <MudTd DataLabel="Price" Style="text-align: right">@item.Price.ToString("0.00") RON</MudTd>
                 <MudTd DataLabel="Quantity">
-                    <QuantityStepper Value="item.Quantity" Name="@item.Name"
+                    <QuantityStepper Value="item.Quantity" Name="@item.Name" Max="@CartService.LimitFor(item)"
                                      ValueChanged="q => Cart.UpdateQuantity(item.DishId, q)" AllowZero="true" />
                 </MudTd>
                 <MudTd DataLabel="Subtotal" Style="text-align: right">@item.Subtotal.ToString("0.00") RON</MudTd>

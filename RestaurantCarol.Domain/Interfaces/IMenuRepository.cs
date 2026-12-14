@@ -6,6 +6,8 @@ namespace RestaurantCarol.Domain.Interfaces;
 public interface IMenuRepository
 {
     Task<List<Category>> GetCategoriesAsync(CategoryType? type = null);
+    /// <returns>The id of the new category.</returns>
+    Task<int> AddCategoryAsync(Category category);
     Task<List<Dish>> GetDishesAsync(int? categoryId = null, string? search = null, List<int>? excludedAllergenIds = null);
     Task<List<Dish>> GetPopularDishesAsync(int top = 3);
     Task<Dish?> GetDishByIdAsync(int id);

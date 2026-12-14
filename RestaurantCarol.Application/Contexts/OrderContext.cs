@@ -249,11 +249,11 @@ public class OrderContext
 
     /// <summary>
     /// The order flow in the kitchen:
-    ///   Registered -> Preparing -> Out for delivery  (chef or manager)
-    ///   any non-final state -> Cancelled              (manager only)
-    /// Delivery (-> Delivered) is confirmed separately, by the delivery driver.
+    ///   Registered -> Preparing -> Out for delivery  (the chef)
+    /// Delivery (-> Delivered) is confirmed separately, by the delivery driver;
+    /// cancelling is done only by the customer, while the order is still registered.
     /// </summary>
-    public async Task<OrderDto> ChangeStatusByStaffAsync(int orderId, OrderStatus newStatus, bool isManager)
+    public async Task<OrderDto> ChangeStatusByStaffAsync(int orderId, OrderStatus newStatus)
     {
         var order = await _orderRepository.GetByIdAsync(orderId)
             ?? throw new ItemNotFoundException("The order does not exist.");
@@ -262,7 +262,6 @@ public class OrderContext
         {
             (OrderStatus.Registered, OrderStatus.Preparing) => true,
             (OrderStatus.Preparing, OrderStatus.OutForDelivery) => true,
-            (_, OrderStatus.Cancelled) => isManager && !order.IsFinal,
             _ => false
         };
 
@@ -270,8 +269,6 @@ public class OrderContext
             throw new ValidationBadRequestException("This status change is not allowed.");
 
         await _orderRepository.UpdateStatusAsync(orderId, newStatus);
-        if (newStatus == OrderStatus.Cancelled)
-            await RefundIfPaidOnlineAsync(order);
         return DtoMapper.ToDto((await _orderRepository.GetByIdAsync(orderId))!);
     }
 
@@ -319,6 +316,13 @@ public class OrderContext
                 throw new ValidationBadRequestException($"The dish with id {dishId} is no longer on the menu.");
             if (quantity > 50)
                 throw new ValidationBadRequestException($"You can order at most 50 portions of '{dish.Name}'.");
+            // The stock as it is now (read just above). The final check is still done by the database when the
+            // order is placed (with a lock), because someone else may order the same dish in the meantime.
+            if (dish.AvailablePortions == 0)
+                throw new ValidationBadRequestException($"'{dish.Name}' is out of stock. Remove it from the cart.");
+            if (quantity > dish.AvailablePortions)
+                throw new ValidationBadRequestException(
+                    $"Only {dish.AvailablePortions} portion(s) of '{dish.Name}' are available. Lower the quantity.");
             lines.Add(new OrderLine(dish, quantity));
         }
         return lines;

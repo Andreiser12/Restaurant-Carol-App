@@ -40,6 +40,16 @@ public static class ImageSanitizer
     /// <summary>The maximum accepted width / height, in pixels.</summary>
     public const int MaxDimension = 6000;
 
+    /// <summary>
+    /// Only the decoders of the allowed formats (JPEG, PNG, WebP). ImageSharp knows other formats too
+    /// (TIFF, BMP, GIF...), and the known vulnerabilities of ImageSharp 3.1 are in the TIFF decoder and encoders:
+    /// with this configuration a file in any other format is rejected before a decoder reads it.
+    /// </summary>
+    private static readonly Configuration AllowedFormats = new(
+        new JpegConfigurationModule(),
+        new PngConfigurationModule(),
+        new WebpConfigurationModule());
+
     public static async Task<ImageSanitizeReport> SanitizeAsync(byte[] original, string extension, Stream output)
     {
         long trailing = CountTrailingBytes(original, extension);
@@ -49,12 +59,14 @@ public static class ImageSanitizer
             throw new ValidationBadRequestException(
                 $"The image has {info.Width}x{info.Height} pixels. The maximum size is {MaxDimension}x{MaxDimension}.");
 
-        using var image = Load(original);
+        // the metadata is only looked at (to report it), never used: the new image is built from the pixels alone
+        bool hadMetadata = info.Metadata.ExifProfile is not null
+                           || info.Metadata.XmpProfile is not null
+                           || info.Metadata.IptcProfile is not null
+                           || info.Metadata.IccProfile is not null
+                           || info.Metadata.GetPngMetadata().TextData.Count > 0;
 
-        bool hadMetadata = image.Metadata.ExifProfile is not null
-                           || image.Metadata.XmpProfile is not null
-                           || image.Metadata.IptcProfile is not null
-                           || image.Metadata.GetPngMetadata().TextData.Count > 0;
+        using var image = Load(original);
 
         RandomizeLeastSignificantBits(image);
 
@@ -88,7 +100,7 @@ public static class ImageSanitizer
     {
         try
         {
-            return Image.Identify(data);
+            return Image.Identify(new DecoderOptions { Configuration = AllowedFormats }, data);
         }
         catch (Exception ex) when (ex is UnknownImageFormatException or InvalidImageContentException or ImageFormatException)
         {
@@ -100,8 +112,9 @@ public static class ImageSanitizer
     {
         try
         {
-            // only the first frame: an animated image cannot hide data in the following frames
-            return Image.Load<Rgba32>(new DecoderOptions { MaxFrames = 1 }, data);
+            // only the first frame: an animated image cannot hide data in the following frames;
+            // SkipMetadata: the decoder reads only the pixels (EXIF, XMP, ICC profiles... are not parsed)
+            return Image.Load<Rgba32>(new DecoderOptions { Configuration = AllowedFormats, MaxFrames = 1, SkipMetadata = true }, data);
         }
         catch (Exception ex) when (ex is UnknownImageFormatException or InvalidImageContentException or ImageFormatException)
         {
